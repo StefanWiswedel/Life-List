@@ -9,8 +9,25 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import dk.lifelist.core.wavBytes
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.UUID
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /**
  * Where the life list lives.
@@ -19,15 +36,37 @@ import java.util.UUID
  * personal device, and Room would be a schema, a migration story and a DAO in exchange for
  * nothing. When it stops being hundreds of rows this is a small thing to replace.
  *
- * Writes are atomic — temp file then rename — because the alternative is a truncated list
- * after a kill, and a life list that loses records is worse than one that never existed.
+ * **This file is the one thing in the app that cannot be made again**, and until v0.21 it
+ * was the least protected (§97). A list that failed to parse was read as empty, and
+ * the next sighting was then written over it. Three threads could each load, change and save
+ * their own copy, so the last one won. A failed write was reported as "Added". So now:
+ *
+ * - one instance for the process, and every change goes through [change], under a lock;
+ * - a write is flushed to disk and moved into place, or it did not happen and says so;
+ * - the previous version is kept beside it, and one from each of the last [DAILY] days used;
+ * - a file that cannot be read is set aside, never overwritten.
  */
-class RecordStore(private val context: Context) {
+class RecordStore internal constructor(private val root: File) {
+
+    /** Something went wrong reading the list, and the person whose list it is should know. */
+    sealed interface Trouble {
+        /** Damaged, and brought back from a copy. The damaged file is kept as [setAside]. */
+        data class Recovered(val sightings: Int, val setAside: String?) : Trouble
+
+        /** Damaged, no copy to bring back. The damaged file is kept as [setAside]. */
+        data class Lost(val setAside: String) : Trouble
+
+        /** The file is there and could not be read or copied. Nothing will be written over it. */
+        data object Locked : Trouble
+    }
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
-    private val file = File(context.filesDir, "life-list.json")
-    private val photos = File(context.filesDir, "photos").apply { mkdirs() }
-    private val clips = File(context.filesDir, "clips").apply { mkdirs() }
+    private val file = File(root, "life-list.json")
+    private val previous = File(root, "life-list.previous.json")
+    private val daily = File(root, "backups").apply { mkdirs() }
+    private val photos = File(root, "photos").apply { mkdirs() }
+    private val clips = File(root, "clips").apply { mkdirs() }
+    private val lock = Any()
 
     @Serializable
     private data class Stored(
@@ -58,7 +97,8 @@ class RecordStore(private val context: Context) {
         id = id,
         taxonId = taxonId,
         observedAt = observedAt,
-        photoPaths = if (photoPaths.isNotEmpty()) photoPaths else listOfNotNull(photoPath),
+        photoPaths = (if (photoPaths.isNotEmpty()) photoPaths else listOfNotNull(photoPath))
+            .map { settle(it, photos) },
         threshold = threshold,
         modelVersion = modelVersion,
         determinedBy = runCatching { Determiner.valueOf(determinedBy) }
@@ -72,8 +112,15 @@ class RecordStore(private val context: Context) {
             runCatching { LocationSource.valueOf(it) }.getOrNull()
         },
         notes = notes,
-        clipPath = clipPath,
+        clipPath = clipPath?.let { settle(it, clips) },
     )
+
+    /** A list moved to another phone may name a directory that is spelled differently there. */
+    private fun settle(path: String, home: File): String {
+        if (File(path).exists()) return path
+        val here = File(home, File(path).name)
+        return if (here.exists()) here.absolutePath else path
+    }
 
     private fun Record.toStored() = Stored(
         id = id,
@@ -94,28 +141,123 @@ class RecordStore(private val context: Context) {
         clipPath = clipPath,
     )
 
-    fun load(): List<Record> = runCatching {
-        if (!file.exists()) return emptyList()
-        json.decodeFromString(ListSerializer(Stored.serializer()), file.readText()).map { it.toRecord() }
-    }.getOrElse {
-        // A corrupt list must not stop the app opening. Better an empty screen the user can
-        // rebuild than a crash loop they cannot get past.
-        emptyList()
+    private var locked = false
+
+    /** Set when opening the list went badly. Read once at launch; see [Trouble]. */
+    var trouble: Trouble? = null
+        private set
+
+    private val _records = MutableStateFlow(open())
+
+    /** The list, as it is on disk. The only copy anything should read. */
+    val records: StateFlow<List<Record>> = _records.asStateFlow()
+
+    /** What a file held: every row that could be read, and whether that was all of them. */
+    private data class Parsed(val rows: List<Record>, val whole: Boolean)
+
+    private fun parse(text: String): Parsed {
+        val array = runCatching { json.parseToJsonElement(text) as JsonArray }.getOrNull()
+            ?: return Parsed(emptyList(), whole = false)
+        // Row by row, so one bad sighting costs that sighting and not the list.
+        val rows = array.map { element ->
+            runCatching { json.decodeFromJsonElement(Stored.serializer(), element).toRecord() }
+                .getOrNull()
+        }
+        return Parsed(rows.filterNotNull(), whole = rows.none { it == null })
+    }
+
+    /** Copies of the list, best first: the last version, then a day's worth at a time. */
+    private fun copies(): List<File> =
+        listOf(previous).filter { it.exists() } +
+            daily.listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedByDescending { it.name }
+
+    private fun open(): List<Record> {
+        if (!file.exists()) {
+            val best = bestCopy() ?: return emptyList()
+            trouble = Trouble.Recovered(best.size, null)
+            write(best)
+            return best
+        }
+        val text = try {
+            file.readText()
+        } catch (_: Exception) {
+            // Unreadable is not the same as corrupt. It may read perfectly in a minute, so the
+            // one thing that must not happen is anything being written over it.
+            locked = true
+            trouble = Trouble.Locked
+            return emptyList()
+        }
+        val parsed = parse(text)
+        if (parsed.whole) return parsed.rows
+
+        val aside = File(root, "life-list.damaged-${System.currentTimeMillis()}.json")
+        val kept = runCatching { file.copyTo(aside) }.isSuccess
+        if (!kept) {
+            locked = true
+            trouble = Trouble.Locked
+            return parsed.rows
+        }
+        // Whatever could still be read is newer than any copy, so it wins; the copy fills in
+        // the rest.
+        val readable = parsed.rows.map { it.id }.toSet()
+        val rescued = bestCopy().orEmpty().filter { it.id !in readable } + parsed.rows
+        trouble = if (rescued.isEmpty()) Trouble.Lost(aside.name)
+        else Trouble.Recovered(rescued.size, aside.name)
+        write(rescued, keepPrevious = false)
+        return rescued
+    }
+
+    private fun bestCopy(): List<Record>? =
+        copies().firstNotNullOfOrNull { copy ->
+            runCatching { parse(copy.readText()) }.getOrNull()?.takeIf { it.whole }?.rows
+        }
+
+    /** Written, flushed and moved into place — or false, with the old file untouched. */
+    private fun write(records: List<Record>, keepPrevious: Boolean = true): Boolean = runCatching {
+        val payload = json.encodeToString(ListSerializer(Stored.serializer()), records.map { it.toStored() })
+        val temporary = File(root, "life-list.json.tmp")
+        FileOutputStream(temporary).use { out ->
+            out.write(payload.toByteArray())
+            out.fd.sync()
+        }
+        // Best effort: failing to keep a copy is no reason to refuse the sighting itself.
+        if (keepPrevious && file.exists()) runCatching { keepCopies() }
+        Files.move(
+            temporary.toPath(), file.toPath(),
+            StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING,
+        )
+    }.isSuccess
+
+    private fun keepCopies() {
+        fun copy(to: File) {
+            val half = File(to.path + ".tmp")
+            file.copyTo(half, overwrite = true)
+            Files.move(
+                half.toPath(), to.toPath(),
+                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING,
+            )
+        }
+        copy(previous)
+        val today = File(daily, "life-list-${LocalDate.now()}.json")
+        if (!today.exists()) copy(today)
+        daily.listFiles { f -> f.name.endsWith(".json") }.orEmpty()
+            .sortedByDescending { it.name }.drop(DAILY).forEach { it.delete() }
     }
 
     /**
-     * Returns false if the list could not be written.
+     * The only way the list changes.
      *
-     * Never throws. A full disk on the walk home is a reason to tell someone their sighting
-     * did not save; it is not a reason to take the app down mid-gesture, which is how the
-     * write path turns into a crash the user reads as "the app is broken".
+     * Reads, changes and writes as one step, so a location arriving on a background thread
+     * cannot put back a version of the list from before the sighting that came after it.
+     * Returns false, with [records] untouched, if it could not be written: a sighting shown on
+     * screen and missing from the disk is worse than one refused out loud.
      */
-    fun save(records: List<Record>): Boolean = runCatching {
-        val temporary = File(context.filesDir, "life-list.json.tmp")
-        val payload: List<Stored> = records.map { it.toStored() }
-        temporary.writeText(json.encodeToString(ListSerializer(Stored.serializer()), payload))
-        temporary.renameTo(file)
-    }.isSuccess
+    fun change(transform: (List<Record>) -> List<Record>): Boolean = synchronized(lock) {
+        if (locked) return false
+        val next = transform(_records.value)
+        if (next == _records.value) return true
+        write(next).also { if (it) _records.value = next }
+    }
 
     /** The five seconds behind an audio determination, beside the record like a photograph. */
     fun saveClip(samples: FloatArray, sampleRate: Int): String {
@@ -131,41 +273,206 @@ class RecordStore(private val context: Context) {
     /** Store the photograph beside the record; a life list without its photos is a spreadsheet. */
     fun savePhoto(bitmap: Bitmap): String {
         val destination = File(photos, "${UUID.randomUUID()}.jpg")
-        destination.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        val written = runCatching {
+            destination.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        }.getOrDefault(false)
+        // Half a JPEG on a full disk opens as a grey rectangle for ever.
+        if (!written) {
+            destination.delete()
+            error("the photograph could not be written")
+        }
         return destination.absolutePath
     }
 
-    fun add(record: Record): List<Record> = (load() + record).also { save(it) }
+    fun add(record: Record): Boolean = change { it + record }
 
     /**
-     * Replace one record in place, keeping its position in the file.
+     * Change one record in place, keeping its position.
      *
-     * How an identification gets corrected. A record settled to species later is the *same*
-     * sighting — same id, same date, same photographs — so it is updated rather than deleted
-     * and re-added, which would silently move it to the end of the list and change the day
-     * you saw it.
+     * Takes a function rather than a record. A record handed in was read some time ago, and
+     * writing it back undoes whatever happened since — which is how opening "edit" before the
+     * place name had arrived used to erase it.
      */
-    fun update(record: Record): List<Record> =
-        load().map { if (it.id == record.id) record else it }.also { save(it) }
+    fun edit(id: String, how: (Record) -> Record): Boolean =
+        change { all -> all.map { if (it.id == id) how(it) else it } }
 
-    fun delete(id: String): List<Record> = load().filterNot { it.id == id }.also { save(it) }
+    fun delete(id: String): Boolean = change { all -> all.filterNot { it.id == id } }
 
     /**
      * The photographs behind a deleted record, once the undo window has closed.
      *
      * Separate from `delete` on purpose. Removing the row is instant and reversible; removing
      * the files is neither, so it waits until the snackbar does. Only files in this app's own
-     * photo directory are touched — a path that points anywhere else is left alone, because
+     * directories are touched — a path that points anywhere else is left alone, because
      * the camera roll is not ours to tidy.
      */
-    fun deletePhotos(paths: List<String>) {
+    fun deleteFiles(paths: List<String>) {
         paths.forEach { path ->
             runCatching {
                 val file = File(path)
-                if (file.parentFile?.absolutePath == photos.absolutePath) file.delete()
+                val home = file.parentFile?.absolutePath
+                if (home == photos.absolutePath || home == clips.absolutePath) file.delete()
             }
         }
     }
 
+    /** Clips from a listening session that no sighting ended up using. */
+    fun discardClips(paths: Collection<String>) {
+        val used = records.value.mapNotNull { it.clipPath }.toSet()
+        deleteFiles(paths.filter { it !in used })
+    }
+
     fun newId(): String = UUID.randomUUID().toString()
+
+    // -- taking the list somewhere else --------------------------------------------------
+
+    /** How a sighting reads to a person, for the spreadsheet in the backup. */
+    data class Described(val name: String, val scientific: String, val rank: String)
+
+    data class Exported(val sightings: Int, val files: Int, val missing: Int)
+
+    /**
+     * Everything, in one zip: the list, its photographs and recordings, and a CSV.
+     *
+     * The JSON is what [restore] reads. The CSV is there because a backup only this app can
+     * open is a backup of nothing the day the app is gone.
+     */
+    fun export(out: OutputStream, describe: (Record) -> Described): Exported {
+        check(!locked) { "the list could not be read, so there is nothing safe to back up" }
+        val all = records.value
+        var files = 0
+        var missing = 0
+        ZipOutputStream(out.buffered()).use { zip ->
+            // Already-compressed photographs: squeezing them again costs minutes for nothing.
+            zip.setLevel(Deflater.BEST_SPEED)
+            fun text(name: String, content: String) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(content.toByteArray())
+                zip.closeEntry()
+            }
+            fun relative(path: String, folder: String) = "$folder/${File(path).name}"
+            val portable = all.map { record ->
+                record.toStored().copy(
+                    photoPaths = record.photoPaths.map { relative(it, "photos") },
+                    clipPath = record.clipPath?.let { relative(it, "clips") },
+                )
+            }
+            text(LIST, json.encodeToString(ListSerializer(Stored.serializer()), portable))
+            text("life-list.csv", csv(all, describe))
+            val wanted = all.flatMap { record ->
+                record.photoPaths.map { it to relative(it, "photos") } +
+                    listOfNotNull(record.clipPath?.let { it to relative(it, "clips") })
+            }.distinctBy { it.second }
+            for ((path, name) in wanted) {
+                val source = File(path)
+                if (!source.exists()) { missing++; continue }
+                zip.putNextEntry(ZipEntry(name))
+                source.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+                files++
+            }
+        }
+        return Exported(all.size, files, missing)
+    }
+
+    private fun csv(all: List<Record>, describe: (Record) -> Described): String {
+        fun cell(value: Any?): String {
+            val text = value?.toString().orEmpty()
+            return if (text.any { it in ",\"\n\r" }) "\"${text.replace("\"", "\"\"")}\"" else text
+        }
+        val when_ = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault())
+        val head = "date,name,scientific_name,rank,place,latitude,longitude,notes,determined_by,confidence,gbif_id"
+        return (listOf(head) + all.sortedBy { it.observedAt }.map { record ->
+            val named = describe(record)
+            listOf(
+                when_.format(Instant.ofEpochMilli(record.observedAt)), named.name, named.scientific,
+                named.rank, record.place, record.latitude, record.longitude, record.notes,
+                if (record.determinedBy == Determiner.USER) "you" else record.modelVersion,
+                record.confidence, record.taxonId,
+            ).joinToString(",") { cell(it) }
+        }).joinToString("\r\n", postfix = "\r\n")
+    }
+
+    data class Restored(val added: Int, val already: Int, val missing: Int)
+
+    /**
+     * Put a backup's sightings back, beside whatever is here.
+     *
+     * Adds and never replaces: a sighting already on this phone may have been edited since the
+     * backup was made, and the newer one is the one to keep. Files land in a holding directory
+     * first, so a truncated zip changes nothing.
+     */
+    fun restore(input: InputStream): Restored {
+        check(!locked) { "the list on this phone could not be read" }
+        val holding = File(root, "restoring").apply { deleteRecursively(); mkdirs() }
+        try {
+            var list: String? = null
+            ZipInputStream(input.buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    when {
+                        entry.name == LIST -> list = zip.readBytes().decodeToString()
+                        // A zip can name any path it likes. Only these two folders, and only a
+                        // plain file name inside them.
+                        INSIDE.matches(entry.name) -> {
+                            val to = File(holding, entry.name)
+                            to.parentFile?.mkdirs()
+                            to.outputStream().use { zip.copyTo(it) }
+                        }
+                    }
+                }
+            }
+            val parsed = list?.let { parse(it) }
+            require(parsed != null && parsed.whole) { "this is not a Life List backup" }
+
+            val here = records.value.map { it.id }.toSet()
+            val (already, fresh) = parsed.rows.partition { it.id in here }
+            var missing = 0
+            val landed = mutableListOf<File>()
+            fun land(path: String, home: File): String? {
+                val to = File(home, File(path).name)
+                if (to.exists()) return to.absolutePath
+                val from = File(holding, "${home.name}/${to.name}")
+                if (!from.exists()) { missing++; return null }
+                from.copyTo(to)
+                landed += to
+                return to.absolutePath
+            }
+            val incoming = try {
+                fresh.map { record ->
+                    record.copy(
+                        photoPaths = record.photoPaths.mapNotNull { land(it, photos) },
+                        clipPath = record.clipPath?.let { land(it, clips) },
+                    )
+                }.distinctBy { it.id }
+            } catch (e: Exception) {
+                landed.forEach { it.delete() }
+                throw e
+            }
+            if (!change { it + incoming }) {
+                landed.forEach { it.delete() }
+                error("there is not enough space on the phone")
+            }
+            return Restored(incoming.size, already.size, missing)
+        } finally {
+            holding.deleteRecursively()
+        }
+    }
+
+    companion object {
+        /** How many days' copies to keep. */
+        const val DAILY = 14
+        private const val LIST = "life-list.json"
+        private val INSIDE = Regex("(photos|clips)/[A-Za-z0-9_-]+\\.(jpg|wav)")
+
+        @Volatile private var instance: RecordStore? = null
+
+        /**
+         * The one store. A second would hold a second idea of what the list is, and the lock
+         * between two of them protects nothing.
+         */
+        fun of(context: Context): RecordStore = instance ?: synchronized(this) {
+            instance ?: RecordStore(context.applicationContext.filesDir).also { instance = it }
+        }
+    }
 }

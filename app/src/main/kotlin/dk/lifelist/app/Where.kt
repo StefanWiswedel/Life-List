@@ -9,6 +9,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
@@ -30,7 +31,7 @@ import java.util.concurrent.TimeUnit
  *    single-shot request with a short deadline. Two seconds of waiting beats an empty field.
  * 3. **A photograph knows better than the phone.** A picture chosen from the gallery carries
  *    its own coordinates, and those beat wherever the phone is standing now — see
- *    `Gallery.coordinatesOf`.
+ *    `Gallery.evidenceOf`.
  *
  * Still `LocationManager` rather than Play Services: this app has no other Google dependency
  * and works offline by design. A life list does not need a survey-grade fix, it needs roughly
@@ -43,6 +44,9 @@ object Where {
 
     /** How long a sighting is worth waiting for a fix. Beyond this, last-known will do. */
     private const val DEADLINE_MS = 2_500L
+
+    /** Fifteen minutes: about as far as you walk while looking at things. */
+    private const val STALE_NS = 15L * 60 * 1_000_000_000
 
     fun granted(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, PERMISSION) == PackageManager.PERMISSION_GRANTED
@@ -59,7 +63,12 @@ object Where {
                     @Suppress("MissingPermission")
                     manager.getLastKnownLocation(provider)
                 }
-                .maxByOrNull { it.time }
+                // An old fix is somewhere you were. Filed on a sighting it is a false place
+                // that looks like a real one, so past this it is no fix at all.
+                .filter {
+                    SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < STALE_NS
+                }
+                .maxByOrNull { it.elapsedRealtimeNanos }
         }.getOrNull()
     }
 

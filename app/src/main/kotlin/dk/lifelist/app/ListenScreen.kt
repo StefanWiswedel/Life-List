@@ -119,15 +119,15 @@ fun ListenScreen(
      */
     nearest: List<Nearest> = emptyList(),
     /**
-     * Keep the last minute of microphone as a file.
+     * Send the last minute of microphone to somebody.
      *
      * Every wrong explanation for "I can hear it and the app cannot" was ruled out on somebody
      * else's recording. A blue tit scores 0.93 on clean audio through this exact model and
      * class map, so whatever is wrong is between this microphone and that graph — and the only
      * way to see it is to run the samples the model was actually handed (§94).
      */
-    onKeepSample: (() -> Unit)? = null,
-    canKeepSample: Boolean = false,
+    onShareSample: (() -> Unit)? = null,
+    canShareSample: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     // Its own ground, rather than the Scaffold's. The palette is ink on paper and there is no
@@ -184,23 +184,6 @@ fun ListenScreen(
                     item { FieldLabel("Closest it came") }
                     item { Nearly(nearest) }
                 }
-                if (onKeepSample != null) {
-                    item {
-                        Column {
-                            TextButton(onClick = onKeepSample, enabled = canKeepSample) {
-                                Text("Keep the last minute")
-                            }
-                            Text(
-                                "Saves what the microphone actually delivered, so the same " +
-                                    "samples the model was given can be run somewhere they " +
-                                    "can be looked at.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.padding(start = 12.dp, end = 8.dp),
-                            )
-                        }
-                    }
-                }
             } else {
                 item { FieldLabel("Heard so far") }
                 items(heard, key = { "${it.taxonId}-${it.atSeconds}" }) { entry ->
@@ -215,6 +198,26 @@ fun ListenScreen(
                         onPlay = { entry.clipPath?.let(onPlay) },
                         onPlayReference = { reference?.let(onPlay) },
                     )
+                }
+            }
+
+            // Always here, not only when nothing was heard. At a floor of 0.03 almost any noise
+            // puts *something* on the list, and the button that explains a wrong answer
+            // vanished at exactly the moment there was one (§97).
+            if (onShareSample != null) {
+                item {
+                    Column {
+                        TextButton(onClick = onShareSample, enabled = canShareSample) {
+                            Text("Share the last minute")
+                        }
+                        Text(
+                            "Heard something this got wrong, or missed? This sends the exact " +
+                                "recording, with notes on what the microphone was doing.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 12.dp, end = 8.dp),
+                        )
+                    }
                 }
             }
         }
@@ -447,6 +450,20 @@ internal fun subtitle(entry: Heard): String {
 }
 
 private fun percent(value: Float) = "${(value * 100).roundToInt()}%"
+
+/**
+ * New detections, folded into the list.
+ *
+ * One row per species, holding its best window. A better window for something already kept
+ * leaves it kept: it used to replace the row outright, so "Added" turned back into "Add to my
+ * list" and a second tap made a second sighting of one bird.
+ */
+internal fun foldHeard(list: List<Heard>, fresh: List<Heard>): List<Heard> =
+    (list + fresh).groupBy { it.taxonId }
+        .map { (_, rows) ->
+            rows.firstOrNull { it.saved } ?: rows.maxBy { it.confidence ?: it.detected }
+        }
+        .sortedByDescending { it.confidence ?: it.detected }
 
 /** Build a screen row from one §4A identification. */
 fun heardFrom(

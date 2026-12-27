@@ -4398,6 +4398,62 @@ out. **Shipping is not the same as being reachable, and I keep needing to be tol
 
 ---
 
+## 97. The list was the least protected thing in the app — 26 Dec 2026
+
+A four-part review of the whole app (look, flows, code, sound). What follows is what was wrong
+with the *record*; the redesign is a separate conversation.
+
+**It could lose everything.** `load()` turned any read or parse failure into an empty list, and
+the next sighting was then written over the file. Three threads could each load, change and save
+their own copy. `renameTo`'s false was ignored, so a full disk said "Added". And 484 MB of models
+sat in `filesDir` beside the list, over Google backup's 25 MB limit, so `allowBackup` had very
+probably never backed up anything. There was no export at all.
+
+Now: one `RecordStore` per process and one locked `change`; write, flush, atomic move, or an
+honest failure; the previous version and fourteen days' copies kept; a damaged file set aside
+and recovered from; models in `noBackupFilesDir`; **Back up my list** writes a zip of the list,
+its files and a CSV, and **Restore** adds what is missing without touching what is there.
+
+**Gallery photographs lied about when and where.** `observedAt` was always *now*. And §46 and §56
+both claimed to have fixed the coordinates: neither did. The photo picker strips them whatever
+permissions are held, and `setRequireOriginal` on a picker URI throws — inside a `runCatching`
+that called it "no location", after which the phone's own position was used. The picker now takes
+an extra asking for the location (Android 13+, SDK extension 23), which the user can refuse. A
+gallery photograph with no position gets none.
+
+| a gallery photo that | was filed | is filed |
+|---|---|---|
+| knows its date | today | that date |
+| has no date | today | today, and says so |
+| has no location | wherever the phone is | nowhere |
+| follows a located one after "Start over" | at the previous sighting | on its own evidence |
+
+**Names.** The list was read against the camera's tree only. 180 species on Denmark's list are in
+the audio tree and not the camera's, Common Buzzard and Hooded Crow among them, and were shown
+as "Not in this model"; 11,170 of 14,541 could not be added by name. `Names.merge` makes one tree
+of all three. With no identification, "Keep without a name" was a disabled button; it now asks
+for the name.
+
+**Reference recordings: our bug, blamed on the archive.** The clip is written to `<id>.opus.tmp`
+and ffmpeg picks a container by extension, so *every* conversion failed. The log printed twenty
+failures cut to ninety characters, most of them genuine 503s, and §77 read those and concluded
+"xeno-canto refusing us". The tests only used `out.opus`. Fixing it exposed a second: a recording
+quieter than the silence threshold was trimmed to a 137-byte file and counted as a success. The
+731 clips are now in `shared/audio/`.
+
+**The blue tit (§94) is still unexplained**, and the diagnostic for it could not have worked: it
+saved to private storage and printed its own template. It is now a share sheet with a page of
+notes — source, rate, microphone, whether Android had silenced the app, audio time against clock
+time. One clue from off the phone: low-passed at 4 kHz, a clean blue tit drops from 0.92 to 0.01,
+while gain, rumble, clicks and dropouts barely move it. That is what a headset microphone does.
+It is a hypothesis. A shared recording would settle it.
+
+**What has been tested and what has not.** `WholeAppTest` launches the real app on the JVM, for
+the first time. The microphone, the picker's location choice, the Drive end of a backup and the
+model on a real heap still need the phone.
+
+---
+
 ## Open questions
 
 1. **Inference backend.** Accept the CPU-EP-first proposal in §1 above, or hold NNAPI as the

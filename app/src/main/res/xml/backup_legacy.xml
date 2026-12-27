@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 10 and 11. See backup_cloud.xml. -->
+<full-backup-content>
+    <include domain="file" path="life-list.json" />
+    <include domain="file" path="life-list.previous.json" />
+    <include domain="file" path="backups/" />
+    <include domain="sharedpref" path="." />
+</full-backup-content>

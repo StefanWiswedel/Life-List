@@ -139,6 +139,8 @@ fun ResultScreen(
     onSearchAll: () -> Unit,
     onKeepBroader: () -> Unit,
     kept: Boolean,
+    /** What this sighting is already on the list as, so the button changes it, not adds one. */
+    heldAs: Int? = null,
     modelNote: String?,
     keepable: Boolean = true,
     /**
@@ -149,7 +151,11 @@ fun ResultScreen(
     modifier: Modifier = Modifier,
 ) {
     var showingReference by remember(answer.taxonId) { mutableStateOf(false) }
-    var why by remember(answer.taxonId) { mutableStateOf(false) }
+    // Open from the start when there is no answer: "keep it broader" lives in here, and it is
+    // half of what is left to do.
+    var why by remember(answer.taxonId) {
+        mutableStateOf(answer.kind == AnswerKind.UNIDENTIFIED)
+    }
     // Which of *your* photographs is showing. Adding a second one used to change nothing
     // visible — the screen kept displaying the first and the only hint that anything had
     // happened was a grey line at the very bottom.
@@ -339,12 +345,17 @@ fun ResultScreen(
             keepLabel = when {
                 !keepable -> "No model in this build"
                 kept -> "In your list"
+                picked == null && answer.taxonId == 0 -> "Name it yourself"
+                heldAs != null && heldAs == (picked?.taxonId ?: answer.taxonId) ->
+                    "Add the new photo to it"
+                heldAs != null -> "Change it to ${picked?.let { it.vernacular ?: it.name.text } ?: answerName(answer)}"
                 picked != null -> "Add ${picked.vernacular ?: picked.name.text}"
                 else -> keepLabel(answer)
             },
-            keepEnabled = keepable && !kept && answer.taxonId != 0,
+            keepEnabled = keepable && !kept,
             kept = kept,
-            onKeep = onKeep,
+            // Nothing identified is not nothing to record. This used to be a disabled button.
+            onKeep = if (picked == null && answer.taxonId == 0) onSearchAll else onKeep,
             onAddPhoto = onAddPhoto,
             onRetake = onRetake,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -809,6 +820,9 @@ private fun headline(answer: Answer): String = when {
     answer.vernacular != null -> answer.vernacular!!
     else -> answer.scientificName.plain()
 }
+
+private fun answerName(answer: Answer): String =
+    answer.vernacular ?: answer.scientificName.plain()
 
 private fun keepLabel(answer: Answer): String = when (answer.kind) {
     AnswerKind.UNIDENTIFIED -> "Keep without a name"

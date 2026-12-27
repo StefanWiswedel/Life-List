@@ -1,15 +1,15 @@
 """Fetch the reference recordings and cut each to a listenable clip — build plan §3.6.
 
     lifelist-reference-audio --index shared/model/reference_audio.json \\
-        --out app/src/main/assets/reference-audio -v
+        --out shared/audio -v
 
 The sibling of `lifelist-reference-photos`, and it runs in the same place for the same reason:
 the index is committed and small, the bytes belong to the archive, and every one carries its
 recordist into the app.
 
-**No key is needed here.** Building the index takes one (`lifelist-recordings`), but a
-xeno-canto download URL is public, so a tagged build fetches these with no secret at all —
-which is a better place to be than one GitHub secret away from a broken release.
+**Run by hand, not by a release** (§97). The clips live in `shared/audio/`, so a build copies
+them and xeno-canto is asked once rather than 731 times per version. Run this again after
+`lifelist-recordings` changes the index; clips already there are not fetched again.
 
 Ten seconds of Opus at 24 kbit is about 30 KB, so seven hundred of them are 21 MB — the same
 order as the 3,462 photographs already bundled, for something the app currently cannot do.
@@ -19,8 +19,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -29,15 +31,21 @@ from ._common import LOG, setup_logging, shared_model
 
 USER_AGENT = "LifeList/0.10 (https://github.com/StefanWiswedel/Life-List)"
 CLIP_SECONDS = 10
+ATTEMPTS = 5
+# A header and a third of a second. Some calls really are that short; an empty file is 137.
+SMALLEST_CLIP = 1000
+TRIM = "silenceremove=start_periods=1:start_threshold=-45dB:start_duration=0.1"
 
 
 def credit_line(entry: dict[str, Any]) -> str:
     """What the credits screen prints. Attribution is the licence, not a courtesy."""
     who = str(entry.get("recordist") or "").strip() or "unknown"
-    return f"{who} · xeno-canto XC{entry.get('xc_id')}"
+    return f"{who} · xeno-canto XC{entry.get('xc_id')}, shortened"
 
 
-def ffmpeg_argv(source: Path, destination: Path, seconds: int = CLIP_SECONDS) -> list[str]:
+def ffmpeg_argv(
+    source: Path, destination: Path, seconds: int = CLIP_SECONDS, trim: bool = True
+) -> list[str]:
     """Trim the quiet start, take [seconds], encode mono Opus.
 
     The leading silence matters: xeno-canto recordings often open with a few seconds of wind
@@ -51,11 +59,51 @@ def ffmpeg_argv(source: Path, destination: Path, seconds: int = CLIP_SECONDS) ->
     return [
         "ffmpeg", "-v", "error", "-y",
         "-i", str(source),
-        "-af", "silenceremove=start_periods=1:start_threshold=-45dB:start_duration=0.1",
+        *(["-af", TRIM] if trim else []),
         "-t", str(seconds),
         "-ac", "1", "-c:a", "libopus", "-b:a", "24k",
+        # Said, not inferred. The clip is written to `<id>.opus.tmp` and moved into place, and
+        # ffmpeg picks a container from the extension: `.tmp` is not one, so every clip of
+        # every release failed here, and the build blamed xeno-canto for it (§97).
+        "-f", "opus",
         str(destination),
     ]
+
+
+def wait_before_retry(status: int, retry_after: str | None, attempt: int) -> float | None:
+    """How long to hold off after a refusal, or None if asking again is pointless.
+
+    xeno-canto answers 503 when it is asked too quickly. It is a volunteer archive: the answer
+    to that is to slow down, for as long as it says, and not to ask harder.
+    """
+    if status not in (429, 503) or attempt >= ATTEMPTS - 1:
+        return None
+    try:
+        asked = float(retry_after or 0)
+    except ValueError:  # an HTTP date rather than a number of seconds
+        asked = 0.0
+    return min(max(asked, 5.0 * 2**attempt), 120.0)
+
+
+def convert(source: Path, destination: Path, seconds: int = CLIP_SECONDS) -> None:
+    """Cut one clip, or raise with what ffmpeg actually said.
+
+    A recording quieter than the silence threshold from end to end is trimmed to *nothing*, and
+    ffmpeg calls that a success: a 137-byte file, a play button and no cricket. So a clip that
+    comes out empty is cut again without the trim.
+    """
+    for trim in (True, False):
+        done = subprocess.run(
+            ffmpeg_argv(source, destination, seconds, trim=trim),
+            capture_output=True, text=True, errors="replace", check=False,
+        )
+        if done.returncode != 0:
+            destination.unlink(missing_ok=True)
+            raise RuntimeError(f"ffmpeg: {done.stderr.strip()[:200] or done.returncode}")
+        if destination.stat().st_size >= SMALLEST_CLIP:
+            return
+    destination.unlink(missing_ok=True)
+    raise RuntimeError("ffmpeg: the clip came out empty")
 
 
 def poor_yield(fetched: int, wanted: int, minimum: float) -> bool:
@@ -69,7 +117,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", type=Path, default=shared_model("reference_audio.json"))
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--seconds", type=int, default=CLIP_SECONDS)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument(
@@ -113,20 +161,23 @@ def main(argv: list[str] | None = None) -> int:
             return
         source = args.out / f"{taxon_id}.download"
         try:
-            response = session.get(
-                str(entry["url"]), headers={"User-Agent": USER_AGENT}, timeout=120
-            )
+            for attempt in range(ATTEMPTS):
+                response = session.get(
+                    str(entry["url"]), headers={"User-Agent": USER_AGENT}, timeout=120
+                )
+                hold = wait_before_retry(
+                    response.status_code, response.headers.get("Retry-After"), attempt
+                )
+                if hold is None:
+                    break
+                time.sleep(hold)
             response.raise_for_status()
             source.write_bytes(response.content)
             temporary = destination.with_suffix(".opus.tmp")
-            subprocess.run(
-                ffmpeg_argv(source, temporary, args.seconds),
-                check=True,
-                capture_output=True,
-            )
+            convert(source, temporary, args.seconds)
             temporary.rename(destination)
         except Exception as exc:  # noqa: BLE001 — one dead recording is not a failed build
-            failures.append((taxon_id, f"{type(exc).__name__}: {exc}"[:90]))
+            failures.append((taxon_id, f"{type(exc).__name__}: {exc}"[:240]))
         finally:
             source.unlink(missing_ok=True)
 
@@ -149,6 +200,13 @@ def main(argv: list[str] | None = None) -> int:
         "%d clips, %.1f MB, in %.0f s — %d failed",
         len(credits), total / 1e6, time.time() - started, len(failures),
     )
+    # The kinds first. Twenty lines of the same 503 hid that a third of the failures were ours.
+    kinds = Counter(
+        "ffmpeg" if "ffmpeg" in why else next(iter(re.findall(r"\b[45]\d\d\b", why)), "other")
+        for _, why in failures
+    )
+    if kinds:
+        LOG.warning("failures by kind: %s", dict(kinds.most_common()))
     for taxon_id, reason in failures[:20]:
         LOG.warning("  [%d] %s", taxon_id, reason)
 

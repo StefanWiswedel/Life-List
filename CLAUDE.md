@@ -47,7 +47,11 @@ When trading off, trade in favour of a record being keepable at the rank the evi
 | multi-photo | fused via §3.2; **four zooms per photo, most confident wins** (§29, §53, §54) |
 | species info | **18,345 of 32,275 nodes** carry a bundled Wikipedia intro — the checklist folded in (§31, §50, §70, §87) |
 | reference photos | iNaturalist's curated pick — **3,462 vision leaves and 790 audio ones** (§37, §50, §66); stands in for a record with no photo of yours, always marked (§78) |
-| reference sound | xeno-canto, **731 of 795 species**, ten-second Opus clips (§69) |
+| reference sound | xeno-canto, **731 of 795 species**, ten-second Opus clips, **committed in `shared/audio/`** (§69, §97) |
+| the list itself | `RecordStore`: one instance, one locked `change`, fourteen days of copies, damaged files set aside, zip export and restore (§97) |
+| looking a name up | `Names.merge` — camera, microphone and checklist in one tree. **For the list only, never for identifying** (§97) |
+| when and where | `Sighting.of` the photographs' own evidence. The phone's position is used only for a photo just taken (§97) |
+| running the app without a phone | `WholeAppTest`, Robolectric (§97) |
 | corrections | rename to any taxon, or retreat to a rank you trust; the model's answer is kept (§38, §40) |
 | going deeper | when the answer stops above species: **photograph the face** if it may still be there, the question if not. Quoted, sourced, a likelihood never a mask (§95) |
 | character data | `lifelist-characters` mines the Wikipedia bodies we already fetch — **82 genera, 42 of them insects**, 1 structured question so far (§95, §96) |
@@ -65,13 +69,19 @@ When trading off, trade in favour of a record being keepable at the rank the evi
 | audio | §4A in both languages with a golden fixture; **801 BirdNET classes crossed, 795 leaves** (§60–62) |
 | what audio can name | **397 of 495 Danish birds**, 21 of 83 mammals, 8 of 16 amphibians, **24 of 5,409 insects** — measured, and not what this file used to claim (§93) |
 | when nothing appears | the screen names the best classes below the floor, with three decimals — so "not sure" and "no class for it" stop looking the same (§93) |
-| getting a recording out | **keep the last minute** on the listening screen. The app only ever saved a clip when it succeeded, and the bug to explain is the case where nothing happened (§94) |
+| getting a recording out | **share the last minute** on the listening screen (§97). The app only ever saved a clip when it succeeded, and the bug to explain is the case where nothing happened (§94) |
 | listening screen | a **live spectrogram** — ours, for eyes, never the model's (§74) |
 | audio honesty | the score is shown even when refused, coloured against its bar; playback never feeds the mic (§75, §76) |
 | what reaches the dial | detection floor **0.03**, measured — 0 of 801 classes fire on silence, hum or noise. It was 0.25 and quiet birds were invisible, not refused (§91) |
 | release workflow | tag `v*` → GitHub Release with an APK attached |
 
 ## Rules that have already earned their place
+
+- **Nothing changes the list except `RecordStore.change`.** Use `edit(id) { … }`, not a record you
+  read earlier: writing that back undoes whatever happened since. Check the Boolean and say so
+  when it is false.
+- **`runCatching { … }.getOrNull()` around a whole operation hides which part failed.** It hid the
+  photo locations through two fixes, and a 90-character error hid the recordings for ten releases.
 
 - **The spec is the contract.** Python (`training/`) and Kotlin (`core/`) must agree exactly.
   `shared/golden/golden_rollup.json` is the check; `training/tools/gen_golden.py --check` runs in

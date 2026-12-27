@@ -95,7 +95,8 @@ fun RecordSheet(
     onAddPhoto: () -> Unit,
     onRefine: (Int) -> Unit,
     onCorrect: (Int) -> Unit,
-    onEdit: (Record) -> Unit,
+    /** A change to apply to the sighting as it is when it lands, not as it was when opened. */
+    onEdit: ((Record) -> Record) -> Unit,
     onDelete: () -> Unit,
     redListStatus: RedList.Status? = null,
     familyProgress: Families.Progress? = null,
@@ -112,9 +113,16 @@ fun RecordSheet(
     onDismiss: () -> Unit,
 ) {
     var mode by remember(record.id) { mutableStateOf(Mode.DETAILS) }
+    // What has been typed and not yet saved. Back and a swipe both close the whole sheet, and
+    // both used to take the note with them.
+    var draft by remember(record.id) { mutableStateOf<((Record) -> Record)?>(null) }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            draft?.let(onEdit)
+            draft = null
+            onDismiss()
+        },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -139,7 +147,7 @@ fun RecordSheet(
             // Replacing: the whole taxonomy, because the model can be confidently wrong.
             Mode.CORRECT -> TaxonSearchContent(
                 heading = "What is it, then?",
-                note = "Search anything the model knows — species, genus or family. Saved as " +
+                note = "Any species on the Danish list, or a genus or family. Saved as " +
                     "your determination; what the model said stays on the record.",
                 source = { LifeList.search(taxonomy, it) },
                 emptyQueryHint = "Type at least two letters.",
@@ -162,9 +170,10 @@ fun RecordSheet(
             // remember. Not the determination — that has its own three routes.
             Mode.EDIT -> RecordEditContent(
                 record = record,
-                onSave = { mode = Mode.DETAILS; onEdit(it) },
-                onDelete = onDelete,
-                onBack = { mode = Mode.DETAILS },
+                onDraft = { draft = it },
+                onSave = { draft = null; mode = Mode.DETAILS; onEdit(it) },
+                onDelete = { draft = null; onDelete() },
+                onBack = { draft = null; mode = Mode.DETAILS },
             )
 
             Mode.DETAILS -> Details(

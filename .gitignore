@@ -28,8 +28,11 @@ app/build/
 app/src/main/assets/lifelist.onnx
 # Fetched by lifelist-birdnet-model against a pinned digest, on every tagged build.
 app/src/main/assets/birdnet.onnx
-# Fetched and cut by lifelist-reference-audio on every tagged build.
+# Copied from shared/audio/ and shared/model/ by the workflows.
 app/src/main/assets/reference-audio/
+app/src/main/assets/checklist.json
+app/src/main/assets/audio_taxonomy.json
+app/src/main/assets/birdnet_classes.json
 
 # Fetched by `lifelist-reference-photos` from the committed index.
 app/src/main/assets/reference/

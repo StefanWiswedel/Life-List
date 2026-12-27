@@ -67,6 +67,8 @@ android {
         noCompress += "onnx"
     }
 
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+
     packaging {
         // A 350 MB asset pushes past the legacy zip layout.
         jniLibs { useLegacyPackaging = false }
@@ -96,4 +98,11 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
+    // The whole app, launched on the JVM. Paparazzi draws one screen at a time from made-up
+    // arguments, so nothing here had ever run the code that joins them up (§97).
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.androidx.espresso.core)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

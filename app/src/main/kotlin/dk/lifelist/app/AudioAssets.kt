@@ -29,6 +29,12 @@ object AudioAssets {
     fun loadClasses(context: Context, asset: String = Listener.CLASSES_ASSET): Map<Int, Int> =
         parse(context.assets.open(asset).use { it.readBytes().decodeToString() }).byIndex
 
+    /** What to write on a sighting this model made. The camera's version is not its name. */
+    fun modelName(context: Context, asset: String = Listener.CLASSES_ASSET): String =
+        "BirdNET " + parse(
+            context.assets.open(asset).use { it.readBytes().decodeToString() }
+        ).birdnetVersion
+
     /** Separated from the asset so the parsing is testable without a device. */
     fun parse(text: String): Classes {
         val root = json.parseToJsonElement(text).jsonObject

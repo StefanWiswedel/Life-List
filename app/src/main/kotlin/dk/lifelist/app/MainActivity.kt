@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
@@ -34,11 +35,14 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -54,7 +58,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,22 +72,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import dk.lifelist.core.Checklist
 import dk.lifelist.core.Certainties
 import dk.lifelist.core.CertaintyTable
 import dk.lifelist.core.Determiner
+import dk.lifelist.core.Evidence
 import dk.lifelist.core.Families
 import dk.lifelist.core.Index
 import dk.lifelist.core.LifeList
 import dk.lifelist.core.LocationSource
+import dk.lifelist.core.Names
 import dk.lifelist.core.Presentation
 import dk.lifelist.core.Record
 import dk.lifelist.core.Rollup
 import dk.lifelist.core.Taxon
+import dk.lifelist.core.Sighting
 import dk.lifelist.core.Spectrograph
+import dk.lifelist.core.Taxonomy
 import dk.lifelist.core.windowOverlaps
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.thread
@@ -151,9 +163,11 @@ private fun missingLocationPermissions(context: android.content.Context): Array<
 /** What came back from the camera or the picker, with whatever it knows about itself. */
 data class Shot(
     val bitmap: Bitmap,
-    val coordinates: Pair<Double, Double>? = null,
-    val fromCamera: Boolean = false,
+    val evidence: Evidence = Evidence(),
 )
+
+/** The sighting this screen has already put on the list, so a change of mind changes *it*. */
+private data class Held(val id: String, val taxonId: Int, val photos: Int)
 
 /** How much of the microphone to keep, in seconds, for saving a sample (§94). */
 private const val TAPE_SECONDS = 60
@@ -162,7 +176,9 @@ private const val TAPE_SECONDS = 60
 @Composable
 fun App() {
     val context = LocalContext.current
-    val store = remember { RecordStore(context) }
+    val store = remember { RecordStore.of(context) }
+    val records by store.records.collectAsState()
+    var trouble by remember { mutableStateOf(store.trouble) }
     val references = remember { ReferencePhotos(context) }
     val wikipedia = remember { Wikipedia(context) }
     val redList = remember { RedList(context) }
@@ -222,7 +238,8 @@ fun App() {
      */
     val tape = remember { java.util.ArrayDeque<FloatArray>() }
     var taped by remember { mutableIntStateOf(0) }
-    var savedTape by remember { mutableStateOf<String?>(null) }
+    /** Clips written this session, so the ones no sighting used can be cleared away. */
+    val sessionClips = remember { java.util.Collections.synchronizedList(mutableListOf<String>()) }
     /** Characters answered about the sighting on screen, by character key (§95). */
     var answers by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     /**
@@ -250,14 +267,22 @@ fun App() {
     /** Which family's full Danish roster is open, if any. */
     var openChecklistFamily by remember { mutableStateOf<Int?>(null) }
     var listener by remember { mutableStateOf<Listener?>(null) }
+    val audioModel = remember(listener) {
+        if (listener == null) "BirdNET"
+        else runCatching { AudioAssets.modelName(context) }.getOrDefault("BirdNET")
+    }
 
-    var photos by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
-    var shotCoordinates by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    // The photographs *with* what each knows about itself. Coordinates used to live in a
+    // variable of their own that only one of the ways out of this screen remembered to clear,
+    // so a sighting could inherit where the last one happened (§97).
+    var shots by remember { mutableStateOf<List<Shot>>(emptyList()) }
+    val photos = remember(shots) { shots.map { it.bitmap } }
+    /** Goes up with every identification, so a slow answer cannot land on a newer photograph. */
+    var attempt by remember { mutableIntStateOf(0) }
     var leafProbabilities by remember { mutableStateOf<FloatArray?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
-    var kept by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf<Held?>(null) }
     var picked by remember { mutableStateOf<Choice?>(null) }
-    var records by remember { mutableStateOf(store.load()) }
 
     // Adding a photograph to a record that already exists, rather than to the one being made.
     var addingPhotoTo by remember { mutableStateOf<String?>(null) }
@@ -268,13 +293,19 @@ fun App() {
 
     // Loading a 335 MB session takes a moment, so it happens off the main thread and the
     // absence of a model is a state rather than a crash.
+    //
+    // It used to say that and not do it: `produceState` runs on the main thread, and the first
+    // launch after every update copied 335 MB there.
+    val vision = remember { lazy { TaxonomyAssets.loadTaxonomy(context) } }
     val loaded by produceState<Loaded?>(initialValue = null) {
-        value = runCatching {
-            val taxonomy = TaxonomyAssets.loadTaxonomy(context)
-            val meta = TaxonomyAssets.loadMeta(context)
-            Loaded(Identifier.openOrReport(context, taxonomy, meta.temperature), meta, taxonomy)
-        }.getOrElse {
-            Loaded(Identifier.Companion.Outcome.Failed("assets: ${it.message}"), null, null)
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val taxonomy = vision.value
+                val meta = TaxonomyAssets.loadMeta(context)
+                Loaded(Identifier.openOrReport(context, taxonomy, meta.temperature), meta, taxonomy)
+            }.getOrElse {
+                Loaded(Identifier.Companion.Outcome.Failed("assets: ${it.message}"), null, null)
+            }
         }
     }
     val identifier = (loaded?.outcome as? Identifier.Companion.Outcome.Ready)?.identifier
@@ -290,23 +321,60 @@ fun App() {
      * exists to give the *result* screen something to show, and the list is not the result
      * screen.
      */
-    val listTaxonomy = loaded?.taxonomy
+    //
+    // Wider than the camera's: everything the microphone can name and everything Denmark has
+    // is in it too, because all three can be on the list (§97). And it no longer waits for the
+    // model, which the list has never needed.
+    val listTaxonomy by produceState<Taxonomy?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val heard = runCatching {
+                    TaxonomyAssets.loadTaxonomy(context, Listener.TAXONOMY_ASSET)
+                }.getOrNull()
+                Names.merge(listOfNotNull(vision.value, heard), checklistAssets.checklist)
+            }.getOrElse { runCatching { vision.value }.getOrNull() }
+        }
+    }
 
-    val addPhotoToRecord = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)
-    ) { uris ->
+    /** Over whatever is on screen. A snackbar sits behind an open sheet, where nobody sees it. */
+    fun couldNotSave() {
+        Toast.makeText(
+            context,
+            "That could not be saved. The phone may be out of space. Nothing was changed.",
+            Toast.LENGTH_LONG,
+        ).show()
+    }
+
+    val addPhotoToRecord = rememberLauncherForActivityResult(PickPhotos()) { uris ->
         val id = addingPhotoTo
         addingPhotoTo = null
-        if (uris.isNotEmpty() && id != null) {
-            val added = uris.mapNotNull { runCatching { decodeSoftware(context, it) }.getOrNull() }
-            val record = records.firstOrNull { it.id == id }
-            if (added.isNotEmpty() && record != null) {
-                val updated = record.copy(
-                    photoPaths = (record.photoPaths + store.savePhotos(added)).take(MAX_PHOTOS)
+        val room = MAX_PHOTOS - (records.firstOrNull { it.id == id }?.photoPaths?.size ?: MAX_PHOTOS)
+        if (uris.isNotEmpty() && id != null) scope.launch {
+            // Only as many as fit. The rest used to be written to disk and then forgotten.
+            val paths = withContext(Dispatchers.IO) {
+                store.savePhotos(
+                    uris.take(room.coerceAtLeast(0))
+                        .mapNotNull { runCatching { decodeSoftware(context, it) }.getOrNull() }
                 )
-                records = store.update(updated)
-                suggestion = null
-                reIdentify(context, identifier, store, updated) { suggestion = it }
+            }
+            if (paths.isNotEmpty()) {
+                if (store.edit(id) { it.copy(photoPaths = it.photoPaths + paths) }) {
+                    suggestion = null
+                    store.records.value.firstOrNull { it.id == id }?.let { updated ->
+                        reIdentify(identifier, updated) { suggestion = it }
+                    }
+                } else {
+                    store.deleteFiles(paths)
+                    couldNotSave()
+                }
+            }
+            if (paths.size < uris.size) {
+                Toast.makeText(
+                    context,
+                    if (uris.size > room) "A sighting holds $MAX_PHOTOS photos, so ${paths.size} of ${uris.size} were added."
+                    else "${uris.size - paths.size} of those photos could not be added.",
+                    Toast.LENGTH_LONG,
+                ).show()
             }
         }
     }
@@ -321,6 +389,11 @@ fun App() {
     val rollup = targeted.result
     val threshold = targeted.certainty.threshold
     val answer = Presentation.present(answerTaxonomy, rollup)
+
+    // On the list, under this name, with these photographs. Anything else is still to be kept.
+    val kept = held?.let {
+        it.taxonId == (picked?.taxonId ?: answer.taxonId) && it.photos == shots.size
+    } ?: false
 
     // The contenders a hedge can hand back. Built from the full probability vector rather than
     // the top-five candidate list, so a genus holding one of the top five still gets to ask.
@@ -339,49 +412,81 @@ fun App() {
         }
     }
 
-    fun identify(bitmaps: List<Bitmap>, justTaken: Boolean = false) {
-        photos = bitmaps
+    /** Run the model, and use the answer only if nothing has moved on since. */
+    fun runModel(model: Identifier) {
+        val mine = attempt
+        val bitmaps = shots.map { it.bitmap }
+        scope.launch {
+            val answered = withContext(Dispatchers.Default) {
+                runCatching { model.identify(bitmaps) }
+            }
+            if (mine != attempt || screen != Screen.THINKING) return@launch
+            answered.fold(
+                onSuccess = { leafProbabilities = it },
+                onFailure = { failure = "${it::class.simpleName}: ${it.message}" },
+            )
+            screen = Screen.RESULT
+        }
+    }
+
+    // One place that starts an identification: whichever arrives last of the photograph and the
+    // model. A photograph taken before the model was ready used to be shown the demo answer.
+    LaunchedEffect(attempt, loaded) {
+        if (screen != Screen.THINKING) return@LaunchedEffect
+        val ready = loaded ?: return@LaunchedEffect
+        val model = (ready.outcome as? Identifier.Companion.Outcome.Ready)?.identifier
+        if (model != null && shots.isNotEmpty()) {
+            runModel(model)
+        } else {
+            // No model in this build: still show the demo answer, but not instantly, or the
+            // shutter appears not to have done anything at all.
+            val mine = attempt
+            delay(700)
+            if (mine == attempt && screen == Screen.THINKING) screen = Screen.RESULT
+        }
+    }
+
+    fun identify(next: List<Shot>, justTaken: Boolean = false) {
+        shots = next
         fromCamera = justTaken
         answers = emptyMap()
         leafProbabilities = null
         failure = null
-        kept = false
         picked = null
         screen = Screen.THINKING
-        if (bitmaps.isNotEmpty() && identifier != null) {
-            thread {
-                runCatching { identifier.identify(bitmaps) }.fold(
-                    onSuccess = { leafProbabilities = it; screen = Screen.RESULT },
-                    onFailure = {
-                        failure = "${it::class.simpleName}: ${it.message}"
-                        screen = Screen.RESULT
-                    },
-                )
-            }
-        } else {
-            // No model in this build: still show the demo answer, but not instantly, or the
-            // shutter appears not to have done anything at all.
-            thread { Thread.sleep(700); screen = Screen.RESULT }
-        }
+        attempt++
     }
 
-    fun took(shots: List<Shot>) {
-        if (shots.isEmpty()) {
-            identify(photos)
+    /** Nothing in hand: the next photograph is a new sighting. */
+    fun fresh() {
+        attempt++
+        shots = emptyList()
+        held = null
+        leafProbabilities = null
+        failure = null
+        picked = null
+    }
+
+    fun took(taken: List<Shot>) {
+        if (taken.isEmpty()) {
+            // Only a build with no model at all has an example to show. Anywhere else this is a
+            // camera that was not ready, and an invented answer is the last thing to offer.
+            if (loaded?.outcome is Identifier.Companion.Outcome.NotBundled) {
+                identify(shots)
+            } else {
+                Toast.makeText(
+                    context, "No photo was taken. Try once more.", Toast.LENGTH_SHORT,
+                ).show()
+            }
             return
         }
         // Straight to the camera roll, before anything else can go wrong. Losing a photograph
         // by backing out of the wrong screen is not a trade-off anyone agreed to.
-        val shot = shots.filter { it.fromCamera }
+        val shot = taken.filter { it.evidence.fromCamera }
         if (shot.isNotEmpty()) {
             thread { shot.forEach { Gallery.save(context, it.bitmap) } }
         }
-        // A picture knows where it was taken; the phone only knows where it is now.
-        shots.firstNotNullOfOrNull { it.coordinates }?.let { shotCoordinates = it }
-        identify(
-            (photos + shots.map { it.bitmap }).take(MAX_PHOTOS),
-            justTaken = shot.isNotEmpty(),
-        )
+        identify((shots + taken).take(MAX_PHOTOS), justTaken = shot.isNotEmpty())
     }
 
     // Straight from the home screen into an identification, skipping the camera entirely.
@@ -391,28 +496,17 @@ fun App() {
     //
     // Decoding runs off the main thread: six full-resolution photographs is a visible stall
     // on the frame that should be drawing the transition into the thinking screen.
-    val pickForNewRecord = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)
-    ) { uris: List<Uri> ->
+    val pickForNewRecord = rememberLauncherForActivityResult(PickPhotos()) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             scope.launch {
-                val shots = withContext(Dispatchers.IO) {
-                    uris.mapNotNull { uri ->
-                        runCatching { decodeSoftware(context, uri) }.getOrNull()?.let { bitmap ->
-                            Shot(bitmap, Gallery.coordinatesOf(context, uri))
-                        }
-                    }
-                }
-                if (shots.isNotEmpty()) took(shots)
+                took(withContext(Dispatchers.IO) { uris.mapNotNull { shotFrom(context, it) } })
             }
         }
     }
 
     // Both location permissions in one request rather than two launchers firing together: a
-    // second dialog raised while the first is up is simply dropped. The media one is here
-    // because without it every photograph chosen from the gallery arrives with its coordinates
-    // stripped — see Gallery.coordinatesOf. Declining either costs a field on the record,
-    // never a sighting.
+    // second dialog raised while the first is up is simply dropped. Declining either costs a
+    // field on the record, never a sighting.
     //
     // Declared after `pickForNewRecord` because it finishes by opening it: the gallery button
     // has to ask *before* the picker rather than on the way into the camera it never visits,
@@ -430,13 +524,51 @@ fun App() {
         }
     }
 
+    var menu by remember { mutableStateOf(false) }
+    var copying by remember { mutableStateOf(false) }
+
+    /** Every photograph is copied, so this can take a while, and says how it went either way. */
+    fun copyList(doing: String, failed: String, work: () -> String) {
+        copying = true
+        scope.launch {
+            val note = launch {
+                snackbar.showSnackbar(doing, duration = SnackbarDuration.Indefinite)
+            }
+            val result = withContext(Dispatchers.IO) { runCatching(work) }
+            note.cancel()
+            copying = false
+            snackbar.showSnackbar(
+                result.getOrElse { "$failed ${it.message ?: it::class.simpleName}." },
+                duration = SnackbarDuration.Long,
+                withDismissAction = true,
+            )
+        }
+    }
+
+    val backUpTo = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { to ->
+        val tree = listTaxonomy
+        if (to != null && tree != null) {
+            copyList("Backing up. Keep the app open.", "The backup did not finish:") {
+                Backup.write(context, store, tree, to)
+            }
+        }
+    }
+
+    val restoreFrom = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { from ->
+        if (from != null) {
+            copyList("Restoring. Keep the app open.", "Nothing was restored:") {
+                Backup.read(context, store, from)
+            }
+        }
+    }
+
     fun startOver() {
         screen = Screen.HOME
-        photos = emptyList()
-        shotCoordinates = null
-        leafProbabilities = null
-        kept = false
-        picked = null
+        fresh()
         caseIndex = (caseIndex + 1) % Demo.cases.size
     }
 
@@ -445,7 +577,7 @@ fun App() {
     BackHandler(enabled = screen != Screen.HOME) {
         when {
             screen == Screen.RESULT && picked != null -> picked = null
-            screen == Screen.RESULT -> startOver()
+            screen == Screen.RESULT || screen == Screen.THINKING -> startOver()
             screen == Screen.LISTEN -> { recorder.stop(); screen = Screen.HOME }
             screen == Screen.CAPTURE && photos.isNotEmpty() -> screen = Screen.RESULT
             else -> { screen = Screen.HOME; group = null }
@@ -463,6 +595,29 @@ fun App() {
     val askMicrophone = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> micGranted = granted }
+
+    /**
+     * Fill in where a sighting was, once it is already saved.
+     *
+     * [at] is the photograph's own position; null asks the phone. Never over something already
+     * there: this can land seconds later, after a place has been typed in.
+     */
+    fun locate(id: String, at: Pair<Double, Double>?) {
+        thread {
+            val fix = if (at == null) Where.current(context) ?: return@thread else null
+            val latitude = at?.first ?: fix!!.latitude
+            val longitude = at?.second ?: fix!!.longitude
+            val place = Where.describe(context, latitude, longitude)
+            store.edit(id) {
+                if (it.latitude != null) it else it.copy(
+                    latitude = latitude,
+                    longitude = longitude,
+                    place = it.place ?: place,
+                    locationSource = if (at == null) LocationSource.DEVICE else LocationSource.PHOTO,
+                )
+            }
+        }
+    }
 
     /**
      * Run a session on a background thread.
@@ -487,34 +642,27 @@ fun App() {
         confidence: Float?,
         threshold: Float,
         clipPath: String? = null,
-    ): String {
+        modelVersion: String = "none",
+    ): String? {
         val id = store.newId()
-        records = store.add(
+        val saved = store.add(
             Record(
                 id = id,
                 taxonId = taxonId,
                 observedAt = System.currentTimeMillis(),
                 photoPaths = emptyList(),
                 threshold = threshold,
-                modelVersion = loaded?.meta?.version ?: "unknown",
+                modelVersion = modelVersion,
                 determinedBy = determinedBy,
                 confidence = confidence,
                 clipPath = clipPath,
             )
         )
-        thread {
-            val fix = Where.current(context) ?: return@thread
-            val place = Where.describe(context, fix.latitude, fix.longitude)
-            val stored = store.load().firstOrNull { it.id == id } ?: return@thread
-            records = store.update(
-                stored.copy(
-                    latitude = fix.latitude,
-                    longitude = fix.longitude,
-                    place = place,
-                    locationSource = LocationSource.DEVICE,
-                )
-            )
+        if (!saved) {
+            couldNotSave()
+            return null
         }
+        locate(id, null)
         return id
     }
 
@@ -523,6 +671,8 @@ fun App() {
             listenNote = "The audio model is not in this build."
             return
         }
+        store.discardClips(synchronized(sessionClips) { sessionClips.toList() })
+        sessionClips.clear()
         heard = emptyList()
         listenedFor = 0f
         listening = true
@@ -534,11 +684,11 @@ fun App() {
         nearest = emptyList()
         tape.clear()
         taped = 0
-        savedTape = null
         thread {
             runCatching {
                 var captured = 0L
                 recorder.record(
+                    context,
                     // On the microphone thread, so it has to be cheap: one 2048-point FFT per
                     // 50 ms of audio, which is about a thousandth of the budget the model
                     // spends on the same audio a moment later.
@@ -589,17 +739,25 @@ fun App() {
                     val clip = runCatching {
                         store.saveClip(window.samples, Listener.SAMPLE_RATE)
                     }.getOrNull()
-                    val fresh = found.map { heardFrom(model.taxonomy, it, clip) }
-                    heard = (heard + fresh)
-                        .groupBy { it.taxonId }
-                        .map { (_, rows) -> rows.maxByOrNull { it.confidence ?: it.detected }!! }
-                        .sortedByDescending { it.confidence ?: it.detected }
+                    clip?.let { sessionClips.add(it) }
+                    val latest = found.map { heardFrom(model.taxonomy, it, clip) }
+                    // On the main thread, with every other change to this list: marking a bird
+                    // as added while the next window was being folded in could lose the mark.
+                    scope.launch { heard = foldHeard(heard, latest) }
                 }
             }.onFailure { error ->
                 listenNote = "The microphone stopped: ${error.message ?: error::class.simpleName}"
             }
             listening = false
         }
+    }
+
+    // A phone lying in the grass listening is not being touched, and the display timing out
+    // takes the microphone with it.
+    val view = LocalView.current
+    DisposableEffect(listening) {
+        view.keepScreenOn = listening
+        onDispose { view.keepScreenOn = false }
     }
 
     // Opened when the screen is first visited, not at launch: mapping 149 MB for a feature
@@ -642,6 +800,38 @@ fun App() {
                     actions = {
                         IconButton(onClick = { thresholdSheet = true }) {
                             Icon(Icons.Outlined.Tune, contentDescription = "How sure before it commits")
+                        }
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = "Back up and restore")
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text("Back up my list")
+                                            Text(
+                                                Backup.last(context),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    },
+                                    enabled = listTaxonomy != null && !copying,
+                                    onClick = { menu = false; backUpTo.launch(Backup.fileName()) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Restore from a backup") },
+                                    enabled = !copying,
+                                    onClick = {
+                                        menu = false
+                                        // Not only zip: file managers disagree on what one is.
+                                        restoreFrom.launch(
+                                            arrayOf("application/zip", "application/octet-stream", "*/*")
+                                        )
+                                    },
+                                )
+                            }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -701,11 +891,12 @@ fun App() {
         ) { current ->
             when (current) {
                 Screen.HOME -> Box(Modifier.fillMaxSize().padding(insets)) {
-                    if (listTaxonomy == null) {
+                    val tree = listTaxonomy
+                    if (tree == null) {
                         Opening()
                     } else {
                         HomeScreen(
-                            taxonomy = listTaxonomy,
+                            taxonomy = tree,
                             records = records,
                             onOpenRecord = { openRecordId = it.id },
                             onOpenGroup = { group = it; screen = Screen.GROUP },
@@ -723,7 +914,7 @@ fun App() {
                             .safeDrawingPadding()
                             .padding(18.dp),
                         onFromPhotos = {
-                            photos = emptyList()
+                            fresh()
                             // Ask *before* the picker, not on the way into the camera. This
                             // button never visits the capture screen, so a photograph chosen
                             // here used to arrive with its coordinates stripped and the record
@@ -747,19 +938,20 @@ fun App() {
                                 askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
                             }
                         },
-                        onCamera = { photos = emptyList(); screen = Screen.CAPTURE },
+                        onCamera = { fresh(); screen = Screen.CAPTURE },
                     )
                 }
 
                 Screen.GROUP -> Box(Modifier.fillMaxSize().padding(insets)) {
-                    if (listTaxonomy == null) {
+                    val tree = listTaxonomy
+                    if (tree == null) {
                         Opening()
                     } else {
                         GroupScreen(
-                            taxonomy = listTaxonomy,
+                            taxonomy = tree,
                             label = group.orEmpty(),
                             records = records.filter {
-                                LifeList.groupOf(listTaxonomy, it.taxonId) == group
+                                LifeList.groupOf(tree, it.taxonId) == group
                             },
                             onOpenRecord = { openRecordId = it.id },
                             danishTotals = redList.familyTotals,
@@ -805,35 +997,28 @@ fun App() {
                         // The audio taxonomy, not the camera's: BirdNET's classes live in
                         // their own tree and a near miss looked up in the vision taxonomy is
                         // a number with no name on it.
-                        onKeepSample = {
-                            savedTape = runCatching {
-                                val whole = synchronized(tape) {
-                                    val parts = tape.toList()
-                                    FloatArray(parts.sumOf { it.size }).also { out ->
-                                        var at = 0
-                                        parts.forEach { it.copyInto(out, at); at += it.size }
+                        onShareSample = {
+                            scope.launch {
+                                val near = nearest.map { scored -> nearestFrom(listener, scored) }
+                                val notes = SoundSample.notes(recorder.facts, heard, near)
+                                runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        val whole = synchronized(tape) {
+                                            FloatArray(tape.sumOf { it.size }).also { out ->
+                                                var at = 0
+                                                tape.forEach { it.copyInto(out, at); at += it.size }
+                                            }
+                                        }
+                                        SoundSample.share(context, whole, Listener.SAMPLE_RATE, notes)
                                     }
-                                }
-                                store.saveClip(whole, Listener.SAMPLE_RATE)
-                            }.getOrNull()
-                            savedTape?.let { path ->
-                                scope.launch {
-                                    snackbar.showSnackbar("Saved ${'$'}{taped / Listener.SAMPLE_RATE}s to ${'$'}path")
+                                }.onFailure {
+                                    snackbar.showSnackbar("Could not share it: ${it.message}")
                                 }
                             }
                         },
-                        canKeepSample = taped > Listener.SAMPLE_RATE,
+                        canShareSample = taped > Listener.SAMPLE_RATE,
                         nearest = remember(nearest, listener) {
-                            val tree = listener?.taxonomy
-                            nearest.map { scored ->
-                                val node = tree?.nodeOrNull(scored.taxonId)
-                                Nearest(
-                                    name = node?.let { it.vernacularEn ?: it.scientificName }
-                                        ?: "taxon ${scored.taxonId}",
-                                    rank = node?.rank ?: "unknown",
-                                    score = scored.score,
-                                )
-                            }
+                            nearest.map { nearestFrom(listener, it) }
                         },
                         permission = micGranted,
                         modelReady = listener != null,
@@ -841,17 +1026,20 @@ fun App() {
                         onStart = ::startListening,
                         onStop = { recorder.stop() },
                         onSave = { entry ->
-                            keep(
+                            val id = keep(
                                 taxonId = entry.taxonId,
                                 determinedBy = Determiner.MODEL,
                                 confidence = entry.confidence,
                                 threshold = entry.threshold,
                                 clipPath = entry.clipPath,
+                                modelVersion = audioModel,
                             )
-                            heard = heard.map {
-                                if (it.taxonId == entry.taxonId) it.copy(saved = true) else it
+                            if (id != null) {
+                                heard = heard.map {
+                                    if (it.taxonId == entry.taxonId) it.copy(saved = true) else it
+                                }
+                                scope.launch { snackbar.showSnackbar("Added to your list") }
                             }
-                            scope.launch { snackbar.showSnackbar("Added to your list") }
                         },
                     )
                 }
@@ -890,74 +1078,89 @@ fun App() {
                         // real one, and saving one would put a record in the list that no
                         // taxonomy can resolve.
                         if (live && !kept && node != 0) {
-                            kept = true
-                            val first = LifeList.isFirst(records, node)
-                            val paths = store.savePhotos(photos)
-                            val id = store.newId()
-                            records = store.add(
-                                Record(
-                                    id = id,
-                                    taxonId = node,
-                                    observedAt = System.currentTimeMillis(),
-                                    photoPaths = paths,
-                                    threshold = threshold,
-                                    modelVersion = loaded?.meta?.version ?: "unknown",
-                                    // A tap is not a model prediction and must not be reported
-                                    // as one (§20). What the model said is kept alongside.
-                                    determinedBy = if (picked != null) Determiner.USER
-                                    else Determiner.MODEL,
-                                    refinedFrom = if (picked != null) answer.taxonId else null,
-                                    confidence = answer.confidence.probability,
-                                )
+                            val facts = Sighting.of(
+                                shots.map { it.evidence }, System.currentTimeMillis()
                             )
-                            val total = LifeList.totals(listTaxonomy ?: answerTaxonomy, records).taxa
-                            scope.launch {
-                                snackbar.showSnackbar(
-                                    if (first) "Added — that is $total on your list"
-                                    else "Added to your list"
+                            // Nothing cleared the bar, so there is no answer of the model's to
+                            // keep beside yours.
+                            val said = answer.taxonId != 0
+                            // A tap is not a model prediction and must not be reported as one
+                            // (§20). What the model said is kept alongside.
+                            fun determined(record: Record) = record.copy(
+                                taxonId = node,
+                                threshold = threshold,
+                                determinedBy = if (picked != null) Determiner.USER
+                                else Determiner.MODEL,
+                                refinedFrom = answer.taxonId.takeIf { picked != null && said },
+                                confidence = answer.confidence.probability.takeIf { said },
+                            )
+                            // Still there? It may have been deleted from the list since.
+                            val before = held?.takeIf { h -> records.any { it.id == h.id } }
+                            val first = LifeList.isFirst(records, node)
+                            val wanted = photos.drop(before?.photos ?: 0)
+                            val paths = store.savePhotos(wanted)
+                            val id = before?.id ?: store.newId()
+                            val saved = if (before != null) {
+                                store.edit(id) {
+                                    determined(it).copy(photoPaths = it.photoPaths + paths)
+                                }
+                            } else {
+                                store.add(
+                                    determined(
+                                        Record(
+                                            id = id,
+                                            taxonId = node,
+                                            observedAt = facts.observedAt,
+                                            photoPaths = paths,
+                                            threshold = threshold,
+                                            modelVersion = loaded?.meta?.version ?: "unknown",
+                                            determinedBy = Determiner.MODEL,
+                                        )
+                                    )
                                 )
                             }
-                            // Off the main thread: a fix waits up to 2.5 s and reverse
-                            // geocoding hits the network. The record is already saved, so a
-                            // slow or absent answer costs nothing.
-                            val exif = shotCoordinates
-                            thread {
-                                val latitude: Double?
-                                val longitude: Double?
-                                val source: LocationSource
-                                if (exif != null) {
-                                    latitude = exif.first; longitude = exif.second
-                                    source = LocationSource.PHOTO
-                                } else {
-                                    val fix = Where.current(context)
-                                    latitude = fix?.latitude; longitude = fix?.longitude
-                                    source = LocationSource.DEVICE
-                                }
-                                if (latitude != null && longitude != null) {
-                                    val place = Where.describe(context, latitude, longitude)
-                                    val stored = store.load().firstOrNull { it.id == id }
-                                    if (stored != null) {
-                                        records = store.update(
-                                            stored.copy(
-                                                latitude = latitude,
-                                                longitude = longitude,
-                                                place = place,
-                                                locationSource = source,
-                                            )
-                                        )
+                            if (!saved) {
+                                store.deleteFiles(paths)
+                                couldNotSave()
+                            } else {
+                                held = Held(id, node, photos.size)
+                                val total = LifeList.totals(
+                                    listTaxonomy ?: answerTaxonomy, store.records.value
+                                ).taxa
+                                val lost = wanted.size - paths.size
+                                val message = listOfNotNull(
+                                    when {
+                                        before != null -> "Changed on your list."
+                                        first -> "Added. That is $total on your list."
+                                        else -> "Added to your list."
+                                    },
+                                    "That photo has no date, so it is under today."
+                                        .takeIf { before == null && !facts.dated },
+                                    "$lost of the photos could not be saved.".takeIf { lost > 0 },
+                                ).joinToString(" ")
+                                scope.launch { snackbar.showSnackbar(message) }
+                                // Off the main thread: a fix waits up to 2.5 s and reverse
+                                // geocoding hits the network. The record is already saved, so
+                                // a slow or absent answer costs nothing. A gallery photograph
+                                // that does not know where it was taken stays that way.
+                                if (before == null) {
+                                    val at = facts.latitude?.let { lat ->
+                                        facts.longitude?.let { lat to it }
                                     }
+                                    if (at != null || facts.askPhone) locate(id, at)
                                 }
                             }
                         }
                     },
                     onAddPhoto = { screen = Screen.CAPTURE },
-                    onRetake = { photos = emptyList(); screen = Screen.CAPTURE },
+                    onRetake = { fresh(); screen = Screen.CAPTURE },
                     onBack = { if (picked != null) picked = null else startOver() },
                     onOpenPhoto = { bitmap, label -> viewing = Viewing.Live(bitmap, label) },
                     onOpenTaxon = { readingAbout = it },
                     onSearchAll = { searchingAll = true },
                     onKeepBroader = { keepingBroader = true },
                     kept = kept,
+                    heldAs = held?.taxonId,
                     modelNote = note(loaded, identifier, leafProbabilities, photos, failure),
                 )
             }
@@ -982,21 +1185,22 @@ fun App() {
     // Looked up by id rather than held as an object, so an edit made inside the sheet is
     // visible in the sheet that made it.
     val openRecord = openRecordId?.let { id -> records.firstOrNull { it.id == id } }
-    if (openRecord != null && listTaxonomy != null) {
+    val names = listTaxonomy
+    if (openRecord != null && names != null) {
         RecordSheet(
             playingClip = clipPlayer.playing,
             onPlayClip = { clipPlayer.toggle(it) },
             referenceAudio = referenceAudio,
             referencePhotoFor = { references.photo(it) },
             referenceCreditFor = { references.credit(it) },
-            taxonomy = listTaxonomy,
+            taxonomy = names,
             record = openRecord,
             article = wikipedia.article(openRecord.taxonId),
             redListStatus = redList.notable(openRecord.taxonId),
             familyProgress = remember(openRecord.taxonId, records, redList) {
                 runCatching {
                     Families.progressFor(
-                        listTaxonomy, records, openRecord.taxonId, redList.familyTotals
+                        names, records, openRecord.taxonId, redList.familyTotals
                     )
                 }.getOrNull()
             },
@@ -1008,21 +1212,34 @@ fun App() {
                 )
             },
             onRefine = { taxonId ->
-                records = store.update(
-                    LifeList.refine(listTaxonomy, openRecord, taxonId, Determiner.USER)
-                )
-                scope.launch { snackbar.showSnackbar("Settled — saved as your determination") }
+                if (taxonId != openRecord.taxonId) {
+                    if (store.edit(openRecord.id) {
+                            LifeList.refine(names, it, taxonId, Determiner.USER)
+                        }
+                    ) scope.launch { snackbar.showSnackbar("Settled — saved as your determination") }
+                    else couldNotSave()
+                }
             },
             onCorrect = { taxonId ->
-                records = store.update(
-                    LifeList.correct(listTaxonomy, openRecord, taxonId, Determiner.USER)
-                )
-                suggestion = null
-                scope.launch { snackbar.showSnackbar("Corrected — saved as your determination") }
+                // Picking the name it already has is agreeing with it, and used to crash.
+                if (taxonId != openRecord.taxonId) {
+                    if (store.edit(openRecord.id) {
+                            LifeList.correct(names, it, taxonId, Determiner.USER)
+                        }
+                    ) {
+                        suggestion = null
+                        scope.launch { snackbar.showSnackbar("Corrected — saved as your determination") }
+                    } else {
+                        couldNotSave()
+                    }
+                }
             },
-            onEdit = { edited ->
-                records = store.update(edited)
-                scope.launch { snackbar.showSnackbar("Saved") }
+            onEdit = { how ->
+                if (store.edit(openRecord.id, how)) {
+                    scope.launch { snackbar.showSnackbar("Saved") }
+                } else {
+                    couldNotSave()
+                }
             },
             onDelete = {
                 // Held rather than written over, so "Undo" has something to put back. The
@@ -1031,34 +1248,37 @@ fun App() {
                 // about, and the whole reason this button exists is that people do.
                 val removed = openRecord
                 openRecordId = null
-                records = store.delete(removed.id)
-                scope.launch {
+                if (!store.delete(removed.id)) couldNotSave() else scope.launch {
                     val result = snackbar.showSnackbar(
                         message = "Sighting deleted",
                         actionLabel = "Undo",
                         duration = SnackbarDuration.Long,
                     )
                     if (result == SnackbarResult.ActionPerformed) {
-                        records = store.add(removed)
+                        if (!store.add(removed)) couldNotSave()
                     } else {
-                        thread { store.deletePhotos(removed.photoPaths) }
+                        // A clip can stand behind more than one bird heard in the same window.
+                        thread {
+                            store.deleteFiles(removed.photoPaths)
+                            store.discardClips(listOfNotNull(removed.clipPath))
+                        }
                     }
                 }
             },
             suggestion = suggestion?.takeIf { it.recordId == openRecord.id },
             onUseSuggestion = {
                 suggestion?.let { offer ->
-                    records = store.update(
-                        openRecord.copy(
+                    val saved = store.edit(offer.recordId) {
+                        it.copy(
                             taxonId = offer.taxonId,
                             confidence = offer.probability,
                             // Still the model's call, not the user's — it simply had more to
                             // look at. Recording it as a user determination would be a lie.
                             determinedBy = Determiner.MODEL,
-                            refinedFrom = openRecord.refinedFrom ?: openRecord.taxonId,
+                            refinedFrom = it.refinedFrom ?: it.taxonId,
                         )
-                    )
-                    suggestion = null
+                    }
+                    if (saved) suggestion = null else couldNotSave()
                 }
             },
             onDismissSuggestion = { suggestion = null },
@@ -1131,9 +1351,9 @@ fun App() {
         }
     }
 
-    if (addingByName && listTaxonomy != null) {
+    if (addingByName && names != null) {
         AddByNameSheet(
-            taxonomy = listTaxonomy,
+            taxonomy = names,
             onPick = { taxon ->
                 addingByName = false
                 // No confidence and no threshold, because nothing was thresholded. The record
@@ -1153,7 +1373,7 @@ fun App() {
 
     if (searchingAll) {
         TaxonSearchSheet(
-            taxonomy = answerTaxonomy,
+            taxonomy = listTaxonomy ?: answerTaxonomy,
             onPick = { taxon ->
                 searchingAll = false
                 // Becomes the answer on screen, with no percentage attached — there is no
@@ -1173,7 +1393,7 @@ fun App() {
 
     if (keepingBroader) {
         BroaderSheet(
-            taxonomy = answerTaxonomy,
+            taxonomy = listTaxonomy ?: answerTaxonomy,
             taxonId = picked?.taxonId ?: answer.taxonId,
             onPick = { taxon ->
                 keepingBroader = false
@@ -1194,6 +1414,8 @@ fun App() {
         CrashSheet(report, onDismiss = { CrashLog.clear(context); crash = null })
     }
 
+    trouble?.let { TroubleDialog(it, onDismiss = { trouble = null }) }
+
     viewing?.let { PhotoViewer(it, onDismiss = { viewing = null }) }
 
     LaunchedEffect(loaded) {
@@ -1202,6 +1424,15 @@ fun App() {
             snackbar.showSnackbar("Model failed to load — ${outcome.reason}")
         }
     }
+}
+
+private fun nearestFrom(listener: Listener?, scored: Listener.Scored): Nearest {
+    val node = listener?.taxonomy?.nodeOrNull(scored.taxonId)
+    return Nearest(
+        name = node?.let { it.vernacularEn ?: it.scientificName } ?: "taxon ${scored.taxonId}",
+        rank = node?.rank ?: "unknown",
+        score = scored.score,
+    )
 }
 
 private fun thinkingNote(loaded: Loaded?, identifier: Identifier?): String = when {
@@ -1289,9 +1520,7 @@ data class Suggestion(
  * model's to reopen at all.
  */
 private fun reIdentify(
-    context: android.content.Context,
     identifier: Identifier?,
-    store: RecordStore,
     record: Record,
     onSuggestion: (Suggestion?) -> Unit,
 ) {

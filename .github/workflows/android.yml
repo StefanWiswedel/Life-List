@@ -47,6 +47,11 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # What a release copies in, minus the models: the tests that launch the whole app look
+      # species up in these, and skip themselves when they are missing.
+      - name: Species lists
+        run: cp shared/model/{checklist,audio_taxonomy,birdnet_classes}.json app/src/main/assets/
+
       # Renders every screen through layoutlib on the JVM. Not a pixel comparison — golden
       # images across layoutlib versions are a maintenance tax — but a screen that throws,
       # overflows its constraints or fails to compose fails here instead of in a field.

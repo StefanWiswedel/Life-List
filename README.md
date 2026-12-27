@@ -18,15 +18,9 @@ equivalent in software you already have installed.
 
 ## Status
 
-Early. The contract and its reference implementation exist; the app does not yet.
-
-| | state |
-|---|---|
-| `shared/taxonomy-spec.md` — the contract | done |
-| `training/` — rollup, fusion, calibration, audio, tests | done, 56 tests |
-| `core/` — Kotlin rollup + golden parity test | done, unverified in CI |
-| training pipeline stages 1–6 | not started |
-| `app/` — Android | not started |
+In use, sideloaded from [Releases](https://github.com/StefanWiswedel/Life-List/releases). Photo
+and sound identification, an editable list, and Denmark's checklist of 14,541 species all work
+offline. `CLAUDE.md` has the current state in detail.
 
 ## Layout
 

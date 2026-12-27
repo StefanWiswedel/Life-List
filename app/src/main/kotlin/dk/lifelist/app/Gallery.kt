@@ -10,7 +10,10 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
+import dk.lifelist.core.Evidence
+import dk.lifelist.core.Sighting
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -67,38 +70,40 @@ object Gallery {
     }
 
     /**
-     * The coordinates a photograph is carrying, if any.
+     * When and where a photograph was taken, as far as it knows.
      *
-     * A picture chosen from the gallery usually knows where it was taken, and that is better
-     * evidence of where the sighting happened than wherever the phone is standing now — which
-     * may be a sofa, three days later.
-     *
-     * **This silently returned null for every gallery photograph.** From API 29, MediaStore and
-     * the photo picker hand out URIs with the location tags *stripped*, unless the app holds
-     * `ACCESS_MEDIA_LOCATION` and asks for the unredacted original by name. Without both, the
-     * EXIF read here always came back empty and the caller quietly fell back to the phone's
-     * current fix — so a moth photographed last week in another county was filed at wherever
-     * you happened to be standing when you opened the app, with nothing on screen to say so.
-     * A wrong coordinate is worse than an absent one: it looks like data.
-     *
-     * `setRequireOriginal` is the ask. It throws if the permission is missing rather than
-     * degrading, which is why the permission is checked first and the original URI is the
-     * fallback — on a phone where the user declined, this returns null and the caller can say
-     * so, which is the honest outcome.
+     * Read from the picked file as it is handed over; see [PickPhotos] for why the location is
+     * there at all. The unredacted original is still tried first, for a URI that came from
+     * MediaStore itself — it throws for one from the picker, *when opened*, and the first
+     * version of this caught that around the whole read and called it "no location".
      */
-    fun coordinatesOf(context: Context, uri: Uri): Pair<Double, Double>? = runCatching {
-        val resolver = context.contentResolver
-        val original =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && canReadPhotoLocation(context)) {
-                runCatching { MediaStore.setRequireOriginal(uri) }.getOrDefault(uri)
-            } else {
-                uri
+    fun evidenceOf(context: Context, uri: Uri): Evidence {
+        fun read(from: Uri): Evidence? = runCatching {
+            context.contentResolver.openInputStream(from)?.use { stream ->
+                val exif = ExifInterface(stream)
+                val where = exif.latLong
+                Evidence(
+                    takenAt = Sighting.exifMillis(
+                        exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+                            ?: exif.getAttribute(ExifInterface.TAG_DATETIME_DIGITIZED),
+                        exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL),
+                        ZoneId.systemDefault(),
+                        System.currentTimeMillis(),
+                    ),
+                    // 0, 0 is what a stripped tag can read as, and it is in the sea off Ghana.
+                    latitude = where?.takeIf { it[0] != 0.0 || it[1] != 0.0 }?.get(0),
+                    longitude = where?.takeIf { it[0] != 0.0 || it[1] != 0.0 }?.get(1),
+                )
             }
-        resolver.openInputStream(original)?.use { stream ->
-            // androidx's ExifInterface returns the pair or null; the platform one wanted a
-            // FloatArray to fill in. Using the androidx artefact everywhere keeps this one
-            // shape and works back to API 19.
-            ExifInterface(stream).latLong?.let { it[0] to it[1] }
+        }.getOrNull()
+
+        val original = if (canReadPhotoLocation(context)) {
+            runCatching { MediaStore.setRequireOriginal(uri) }.getOrNull()
+        } else {
+            null
         }
-    }.getOrNull()
+        val plain = read(uri)
+        if (plain?.located == true || original == null) return plain ?: Evidence()
+        return read(original)?.takeIf { it.located } ?: plain ?: Evidence()
+    }
 }

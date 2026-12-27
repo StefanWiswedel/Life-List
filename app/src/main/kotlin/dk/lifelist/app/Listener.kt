@@ -73,18 +73,7 @@ class Listener(
          * 149 MB through `readBytes()` would die on a device with a 256 MB heap while working
          * everywhere with real RAM.
          */
-        fun modelFile(context: Context): File {
-            val destination = File(context.filesDir, MODEL_ASSET)
-            val expected = context.assets.openFd(MODEL_ASSET).use { it.length }
-            if (destination.exists() && destination.length() == expected) return destination
-
-            val temporary = File(context.filesDir, "$MODEL_ASSET.tmp")
-            context.assets.open(MODEL_ASSET).use { input ->
-                temporary.outputStream().use { output -> input.copyTo(output, DEFAULT_BUFFER_SIZE) }
-            }
-            check(temporary.renameTo(destination)) { "could not move the audio model into place" }
-            return destination
-        }
+        fun modelFile(context: Context): File = ModelFiles.materialise(context, MODEL_ASSET)
 
         fun open(context: Context): Listener {
             val environment = OrtEnvironment.getEnvironment()

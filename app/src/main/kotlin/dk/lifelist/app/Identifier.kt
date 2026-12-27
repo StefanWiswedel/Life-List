@@ -69,20 +69,7 @@ class Identifier(
          * storage costs disk we have already spent, and lets ORT map the file instead of
          * holding it twice.
          */
-        fun modelFile(context: Context): File {
-            val destination = File(context.filesDir, MODEL_ASSET)
-            val expected = context.assets.openFd(MODEL_ASSET).use { it.length }
-            // Size is the version check: a new APK ships a different model, and a partial
-            // copy from a kill mid-write does not match either.
-            if (destination.exists() && destination.length() == expected) return destination
-
-            val temporary = File(context.filesDir, "$MODEL_ASSET.tmp")
-            context.assets.open(MODEL_ASSET).use { input ->
-                temporary.outputStream().use { output -> input.copyTo(output, DEFAULT_BUFFER_SIZE) }
-            }
-            check(temporary.renameTo(destination)) { "could not move the model into place" }
-            return destination
-        }
+        fun modelFile(context: Context): File = ModelFiles.materialise(context, MODEL_ASSET)
 
         fun open(context: Context, taxonomy: Taxonomy, temperature: Float): Identifier {
             val environment = OrtEnvironment.getEnvironment()

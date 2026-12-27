@@ -18,6 +18,7 @@ object Prefs {
 
     private const val FILE = "lifelist.settings"
     private const val TARGET = "target_accuracy"
+    private const val BACKED_UP = "backed_up_at"
 
     /** What the person last asked for. 0.95 until they say otherwise. */
     const val DEFAULT_TARGET = 0.95f
@@ -30,6 +31,18 @@ object Prefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit()
             .putFloat(TARGET, target)
+            .apply()
+    }
+
+    /** When the list was last taken off the phone, or null if it never has been. */
+    fun backedUp(context: Context): Long? =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getLong(BACKED_UP, 0L).takeIf { it > 0 }
+
+    fun setBackedUp(context: Context, at: Long) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(BACKED_UP, at)
             .apply()
     }
 }

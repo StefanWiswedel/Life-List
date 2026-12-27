@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarToday
@@ -28,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,8 +51,8 @@ import java.util.TimeZone
  *
  * Deliberately *not* the determination: that has its own three routes — settle, correct,
  * keep it broader — each of which keeps what the model said alongside your answer. This screen
- * is for the three facts nothing else can fix. The date, because a photograph imported later
- * is dated when it was kept rather than when it was taken. The place, because a reverse
+ * is for the three facts nothing else can fix. The date, because a
+ * photograph can have lost its own, or belong to a camera whose clock was wrong. The place, because a reverse
  * geocode says "Frederiksberg" when you were in a specific hedge. And notes, because a field
  * guide has margins for a reason.
  *
@@ -62,17 +65,49 @@ import java.util.TimeZone
 @Composable
 fun RecordEditContent(
     record: Record,
-    onSave: (Record) -> Unit,
+    onSave: ((Record) -> Record) -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
+    /** Called with the unsaved change, or null when there is nothing to lose. */
+    onDraft: (((Record) -> Record)?) -> Unit = {},
 ) {
+    // As it was when this opened. A field counts as edited only if it differs from this, so a
+    // place name that arrives while you are typing a note is not saved over with the blank
+    // this form was opened with.
+    val opened = remember(record.id) { record }
     var place by remember(record.id) { mutableStateOf(record.place.orEmpty()) }
     var notes by remember(record.id) { mutableStateOf(record.notes.orEmpty()) }
     var observedAt by remember(record.id) { mutableStateOf(record.observedAt) }
     var picking by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+    val change: ((Record) -> Record)? = remember(place, notes, observedAt) {
+        val placed = place != opened.place.orEmpty()
+        val noted = notes != opened.notes.orEmpty()
+        val dated = observedAt != opened.observedAt
+        if (!placed && !noted && !dated) {
+            null
+        } else {
+            { current: Record ->
+                current.copy(
+                    observedAt = if (dated) observedAt else current.observedAt,
+                    // Blank means "no place", not an empty string sitting in the file and
+                    // rendering as a stray gap on the record.
+                    place = if (placed) place.trim().ifBlank { null } else current.place,
+                    notes = if (noted) notes.trim().ifBlank { null } else current.notes,
+                )
+            }
+        }
+    }
+    LaunchedEffect(change) { onDraft(change) }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            // Or Save is somewhere under the keyboard.
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -126,17 +161,7 @@ fun RecordEditContent(
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Button(
-                onClick = {
-                    onSave(
-                        record.copy(
-                            observedAt = observedAt,
-                            // Blank means "no place", not an empty string sitting in the file
-                            // and rendering as a stray gap on the record.
-                            place = place.trim().ifBlank { null },
-                            notes = notes.trim().ifBlank { null },
-                        )
-                    )
-                },
+                onClick = { change?.let(onSave) ?: onBack() },
                 modifier = Modifier.weight(1f),
             ) { Text("Save") }
             OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) { Text("Cancel") }

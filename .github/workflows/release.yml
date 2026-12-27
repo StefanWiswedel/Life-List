@@ -5,10 +5,7 @@ name: release
 #
 #   git tag v0.1.0 && git push --tags
 #
-# The APK is signed with the debug key. That is honest for a sideloaded app with no Play
-# listing — a real signing key does not belong in a public repository, and pretending
-# otherwise by committing a keystore would be worse than saying so here. Swap in secrets
-# when there is something worth signing properly.
+# Signed with the committed sideload key; see app/build.gradle.kts for why it is committed.
 
 on:
   push:
@@ -129,10 +126,8 @@ jobs:
             --out app/src/main/assets/reference -v
           du -sh app/src/main/assets/reference
 
-      # Denmark's checklist: 26,722 species, the denominator for "not found yet" (§81), and a
-      # 240 px photograph for 18,957 of the ones the model cannot identify. 500 px for those
-      # would be 762 MB; 240 px is 175 MB and is more than a 64 dp row needs. The model's own
-      # 3,430 keep their 500 px plates above, because those get drawn full-width (§37).
+      # Denmark's checklist, and a 240 px photograph for the species the model cannot identify.
+      # The model's own keep their 500 px plates above, because those get drawn full-width (§37).
       - name: Fetch the checklist photos
         run: |
           cp shared/model/checklist.json app/src/main/assets/
@@ -142,28 +137,20 @@ jobs:
             --size small -v
           du -sh app/src/main/assets/checklist
 
-      # ~700 ten-second Opus clips, about 22 MB. No key: building the index needs one, a
-      # xeno-canto download URL does not, so a release is not one GitHub secret away from
-      # breaking. Every clip carries its recordist into the credits screen.
-      #
-      # `--min-yield 0`, and the check moved to the end of the job. The check itself is
-      # right — an archive that has stopped answering must not ship as a build that quietly
-      # has no reference recordings — but a gate in front of the APK turns one missing
-      # feature into no release at all, which is what it did to v0.11.4. Loud, then, and
-      # after the release is safely published.
-      - name: Fetch reference recordings
-        id: recordings
+      # Copied, not fetched. They were downloaded from xeno-canto on every tag, a bug in our own
+      # conversion threw every one of them away, and the check that noticed ran after the release
+      # was already published — so every build since v0.11.4 went out red and silent (§97).
+      - name: Reference recordings
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          lifelist-reference-audio \
-            --index shared/model/reference_audio.json \
-            --out app/src/main/assets/reference-audio --min-yield 0 -v
-          got=$(ls app/src/main/assets/reference-audio/*.opus 2>/dev/null | wc -l)
-          want=$(python -c "import json,sys;print(len(json.load(open('shared/model/reference_audio.json'))))")
-          echo "got=${got}" >> "$GITHUB_OUTPUT"
-          echo "want=${want}" >> "$GITHUB_OUTPUT"
+          mkdir -p app/src/main/assets/reference-audio
+          cp shared/audio/*.opus shared/audio/credits.json app/src/main/assets/reference-audio/
+          got=$(ls app/src/main/assets/reference-audio/*.opus | wc -l)
+          want=$(python -c "import json;print(len(json.load(open('shared/model/reference_audio.json'))))")
           echo "${got} of ${want} reference recordings"
-          du -sh app/src/main/assets/reference-audio
+          if [ "${got}" -lt "${want}" ]; then
+            echo "::error::only ${got} of ${want} recordings are in shared/audio"
+            exit 1
+          fi
 
       - name: Build release APK
         run: |
@@ -192,42 +179,12 @@ jobs:
           body: |
             Sideload build of Life List ${{ steps.version.outputs.name }}.
 
-            Signed with the repository's sideload key, so this installs *over* the previous
-            version. Builds before v0.5.1 were each signed with a different per-run debug
-            key and could only be installed after uninstalling — if you are coming from one
-            of those, uninstall once and this will be the last time.
+            Installs over the version you have, and keeps your list. Android will warn that
+            it is not from the Play Store.
 
-            **This APK is around 790 MB.** It carries Denmark's whole species checklist —
-            26,722 species with a photograph for 22,387 of them — and two whole models,
-            neither quantised: a 335 MB fp32 BioCLIP graph that does its own resizing, because a
-            bilinear resize instead of antialiased bicubic costs 8% of predictions and int8
-            costs about 6%; and a 149 MB fp32 BirdNET graph, fp32 because ONNX Runtime
-            upconverts fp16 on CPU and so saves neither time nor memory. Accuracy was worth
-            more than the megabytes, twice.
-
-            Signed with the Android debug key, so Android will warn on install and this
-            cannot upgrade a differently-signed build. Enable installation from unknown
-            sources, then open the APK on the device.
+            About 850 MB, and works with no signal. It carries both identification models,
+            Denmark's list of 14,541 species with photographs of most of them, and 731
+            reference recordings.
 
             **Powered by BirdNET** — BirdNET+ V3.0 developer preview (Preview 3.1),
             CC BY-SA 4.0, Lasseck, Eibl, Klinck & Kahl 2026.
-
-      # Last, on purpose. The APK is built and the release is published by the time this
-      # runs, so a silent archive shows up as a red build with a reason rather than as a
-      # missing release — and the app itself says on screen that it has no recordings.
-      - name: The archive must actually have answered
-        if: always()
-        run: |
-          got="${{ steps.recordings.outputs.got }}"
-          want="${{ steps.recordings.outputs.want }}"
-          if [ -z "${want}" ]; then
-            echo "::error::the reference-recordings step did not run at all"
-            exit 1
-          fi
-          if [ "${got:-0}" -lt "$(( want / 2 ))" ]; then
-            echo "::error::only ${got} of ${want} reference recordings downloaded. That is \
-            xeno-canto refusing us, not a few missing birds — this build ships with no \
-            reference sound and says so on the listening screen."
-            exit 1
-          fi
-          echo "${got} of ${want} reference recordings"

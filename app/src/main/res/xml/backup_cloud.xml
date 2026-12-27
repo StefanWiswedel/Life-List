@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. Google's backup stores 25 MB or nothing at all, so it carries the
+     list and leaves the photographs to "Back up my list" (§97). A cable or phone-to-phone
+     transfer has no such limit, and with no device-transfer element here it takes everything. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="life-list.json" />
+        <include domain="file" path="life-list.previous.json" />
+        <include domain="file" path="backups/" />
+        <include domain="sharedpref" path="." />
+    </cloud-backup>
+</data-extraction-rules>

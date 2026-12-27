@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
+
+from lifelist_train.cli import reference_audio
 from lifelist_train.cli.reference_audio import (
     CLIP_SECONDS,
     credit_line,
@@ -72,3 +77,43 @@ def test_an_archive_that_has_stopped_answering_is_a_failed_build():
 def test_the_check_can_be_turned_off_and_never_divides_by_zero():
     assert not poor_yield(0, 731, 0)
     assert not poor_yield(0, 0, 0.5)
+
+
+# -- the conversion that never once worked (§97) --------------------------------------------
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+@pytest.mark.parametrize("volume", ["0dB", "-40dB"])
+def test_a_clip_is_really_cut_under_the_name_the_fetcher_uses(tmp_path, volume):
+    """`.opus.tmp`, not `.opus`. The tests used the tidy name and the release used this one.
+
+    And a bush-cricket quieter than the silence threshold is quiet, not silent."""
+    source = tmp_path / "7.download"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=f=3000:d=14,volume={volume}",
+         "-f", "wav", str(source)],
+        check=True,
+    )
+    clip = tmp_path / "7.opus.tmp"
+    reference_audio.convert(source, clip)
+    assert clip.read_bytes()[:4] == b"OggS"
+    assert clip.stat().st_size >= reference_audio.SMALLEST_CLIP
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+def test_a_failure_says_what_ffmpeg_said(tmp_path):
+    source = tmp_path / "7.download"
+    source.write_text("not audio")
+    with pytest.raises(RuntimeError, match="ffmpeg: .*Invalid data"):
+        reference_audio.convert(source, tmp_path / "7.opus.tmp")
+
+
+def test_a_refusal_is_waited_out_and_then_accepted():
+    wait = reference_audio.wait_before_retry
+    assert wait(200, None, 0) is None
+    assert wait(404, None, 0) is None
+    assert wait(503, "30", 0) == 30
+    assert wait(503, None, 2) == 20
+    assert wait(429, "Wed, 21 Oct 2026 07:28:00 GMT", 0) == 5
+    assert wait(503, "9999", 0) == 120
+    assert wait(503, None, reference_audio.ATTEMPTS - 1) is None

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dk.lifelist.core.LifeList
 import dk.lifelist.core.Presentation
+import dk.lifelist.core.ROOT_ID
 import dk.lifelist.core.Taxon
 import dk.lifelist.core.Taxonomy
 
@@ -137,8 +138,8 @@ fun TaxonSearchContent(
                 item {
                     Text(
                         if (query.trim().length < 2) emptyQueryHint
-                        else "Nothing here matches that. This model knows 2,294 Danish " +
-                            "species — if it is not one of them, it cannot be recorded by name.",
+                        else "Nothing on the Danish list matches that. Check the spelling, or " +
+                            "keep it at its genus or family.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 18.dp),
@@ -169,7 +170,11 @@ fun BroaderSheet(
     onPick: (Taxon) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val ancestors = remember(taxonId) { LifeList.broader(taxonomy, taxonId) }
+    // Nothing sits above root, so with no identification at all this offers the groups.
+    val ancestors = remember(taxonId) {
+        if (taxonId == ROOT_ID) LifeList.startingPoints(taxonomy)
+        else LifeList.broader(taxonomy, taxonId)
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -209,7 +214,7 @@ fun AddByNameSheet(taxonomy: Taxonomy, onPick: (Taxon) -> Unit, onDismiss: () ->
     ) {
         TaxonSearchContent(
             heading = "What did you see?",
-            note = "Anything the app knows — species, genus or family. It is saved as your " +
+            note = "Any species on the Danish list, or a genus or family. It is saved as your " +
                 "determination, dated now and placed here, and you can change all of that " +
                 "afterwards.",
             source = { LifeList.search(taxonomy, it) },
@@ -231,7 +236,7 @@ fun TaxonSearchSheet(taxonomy: Taxonomy, onPick: (Taxon) -> Unit, onDismiss: () 
     ) {
         TaxonSearchContent(
             heading = "What is it, then?",
-            note = "Search anything the model knows — species, genus or family. Saved as your " +
+            note = "Any species on the Danish list, or a genus or family. Saved as your " +
                 "determination; what the model said stays on the record.",
             source = { LifeList.search(taxonomy, it) },
             emptyQueryHint = "Type at least two letters. A Google Images search from the " +

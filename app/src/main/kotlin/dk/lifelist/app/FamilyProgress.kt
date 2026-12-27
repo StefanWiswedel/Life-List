@@ -95,10 +95,10 @@ fun FamilyProgressRow(
             when (progress.source) {
                 Families.Source.DENMARK ->
                     "${progress.scientificName} in Denmark"
-                // Not a hedge for its own sake: this number moves when the model is retrained,
-                // and a reader who thinks it is a fact about Denmark will be quietly misled.
+                // The Red List does not assess every group, so this is our own count of the
+                // species Denmark's checklist names, and the sentence says it is a list.
                 Families.Source.APP ->
-                    "${progress.scientificName} this app can recognise"
+                    "${progress.scientificName} on the Danish list"
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline,

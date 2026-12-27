@@ -303,7 +303,13 @@ object LifeList {
             "cannot refine ${record.taxonId} to $toTaxonId — it is not below the original"
         }
         require(toTaxonId != record.taxonId) { "already determined at $toTaxonId" }
-        return record.copy(taxonId = toTaxonId, determinedBy = by, refinedFrom = record.taxonId)
+        return record.copy(
+            taxonId = toTaxonId,
+            determinedBy = by,
+            // The first determination, as in [correct]: broadening a record and then settling
+            // it used to forget what the model had originally said.
+            refinedFrom = record.refinedFrom ?: record.taxonId,
+        )
     }
 
     /**
@@ -361,6 +367,15 @@ object LifeList {
             .filter { it != ROOT_ID && it != taxonId }
             .reversed()
             .map { taxonomy.node(it) }
+
+    /**
+     * Where to start when nothing cleared the bar at all.
+     *
+     * [broader] has nothing to offer above root, so "keep it broader" opened an empty sheet in
+     * exactly the case that needed it most. You can nearly always say *bird* or *insect*.
+     */
+    fun startingPoints(taxonomy: Taxonomy, groups: List<Group> = DEFAULT_GROUPS): List<Taxon> =
+        groups.mapNotNull { taxonomy.nodeOrNull(it.taxonId) }
 
     /**
      * Find a taxon by name, for someone who has worked out what it actually was.

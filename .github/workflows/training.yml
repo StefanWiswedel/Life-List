@@ -23,6 +23,10 @@ jobs:
         working-directory: training
         run: pip install -e '.[dev]'
 
+      # Without it the tests that cut a real clip skip themselves, which is how that broke.
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
       - name: Lint
         working-directory: training
         run: ruff check src tests

@@ -749,8 +749,8 @@ class ScreenshotTest {
                     permission = true,
                     modelReady = true,
                     note = null,
-                    onKeepSample = {},
-                    canKeepSample = true,
+                    onShareSample = {},
+                    canShareSample = true,
                     onStart = {}, onStop = {}, onSave = {},
                 )
             }

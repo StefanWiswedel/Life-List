@@ -224,4 +224,11 @@ class CorrectionTest {
         assertEquals(1, LifeList.search(taxonomy, "moth", limit = 1).size)
         assertTrue(LifeList.search(taxonomy, "moth", limit = 50).size > 1)
     }
+
+    @Test
+    fun `broadening and then settling still remembers what the model said first`() {
+        val broadened = LifeList.correct(taxonomy, record(111), 110, Determiner.USER)
+        val settled = LifeList.refine(taxonomy, broadened, 111, Determiner.USER)
+        assertEquals(111, settled.refinedFrom)
+    }
 }

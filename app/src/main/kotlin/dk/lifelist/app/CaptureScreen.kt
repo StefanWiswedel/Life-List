@@ -3,6 +3,7 @@ package dk.lifelist.app
 import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,6 +49,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import dk.lifelist.core.Evidence
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,6 +107,13 @@ fun decodeSoftware(context: Context, uri: Uri): Bitmap {
     }
 }
 
+/** Turned clockwise, or itself when it is already upright. */
+private fun Bitmap.turned(degrees: Int): Bitmap =
+    if (degrees % 360 == 0) this
+    else Bitmap.createBitmap(
+        this, 0, 0, width, height, Matrix().apply { postRotate(degrees.toFloat()) }, true
+    )
+
 /** The same cap for a bitmap already in hand — the camera hands back full sensor resolution. */
 fun capSize(bitmap: Bitmap, longest: Int = MAX_DECODE_EDGE): Bitmap {
     val biggest = maxOf(bitmap.width, bitmap.height)
@@ -146,6 +159,7 @@ fun CaptureScreen(
     val capture = remember { mutableStateOf<ImageCapture?>(null) }
     var firing by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val shutterScale by animateFloatAsState(if (firing) 0.86f else 1f, label = "shutter")
 
     // The system photo picker: no permission, no gallery access, the user hands over the
@@ -155,17 +169,12 @@ fun CaptureScreen(
     // out my phone and take a few pics of a bug and then feed it into the app later." One at a
     // time meant one round trip through the picker per angle of the same moth.
     val pick = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)
+        PickPhotos()
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
-            val shots = uris.mapNotNull { uri ->
-                runCatching { decodeSoftware(context, uri) }.getOrNull()?.let { bitmap ->
-                    // A photograph usually knows where it was taken, and that beats wherever
-                    // the phone is standing now — which may be a sofa, three days later.
-                    Shot(bitmap, Gallery.coordinatesOf(context, uri))
-                }
+            scope.launch {
+                onCapture(withContext(Dispatchers.IO) { uris.mapNotNull { shotFrom(context, it) } })
             }
-            if (shots.isNotEmpty()) onCapture(shots)
         }
     }
 
@@ -173,6 +182,7 @@ fun CaptureScreen(
         val imageCapture = capture.value
         firing = true
         if (imageCapture == null) {
+            firing = false
             onCapture(emptyList())
             return
         }
@@ -180,11 +190,21 @@ fun CaptureScreen(
             ContextCompat.getMainExecutor(context),
             object : ImageCapture.OnImageCapturedCallback() {
                 override fun onCaptureSuccess(image: ImageProxy) {
-                    val bitmap = runCatching { image.toBitmap() }.getOrNull()
+                    // The buffer comes as the sensor saw it. Upright is up to us, and the model
+                    // was trained on animals the right way up.
+                    val turn = image.imageInfo.rotationDegrees
+                    val bitmap = runCatching { image.toBitmap().turned(turn) }.getOrNull()
                     image.close()
                     firing = false
                     onCapture(
-                        listOfNotNull(bitmap?.let { Shot(capSize(it), fromCamera = true) })
+                        listOfNotNull(
+                            bitmap?.let {
+                                Shot(
+                                    capSize(it),
+                                    Evidence(System.currentTimeMillis(), fromCamera = true),
+                                )
+                            }
+                        )
                     )
                 }
 
