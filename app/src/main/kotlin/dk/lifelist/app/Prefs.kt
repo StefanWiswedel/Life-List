@@ -19,6 +19,7 @@ object Prefs {
     private const val FILE = "lifelist.settings"
     private const val TARGET = "target_accuracy"
     private const val ASKED_WHERE = "asked_where"
+    private const val ASKED_UPDATE = "asked_for_update_at"
     private const val BACKED_UP = "backed_up_at"
 
     /** What the person last asked for. 0.95 until they say otherwise. */
@@ -41,6 +42,14 @@ object Prefs {
 
     fun setAskedWhere(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(ASKED_WHERE, true).apply()
+    }
+
+    /** When GitHub was last asked for a newer version. */
+    fun askedForUpdate(context: Context): Long =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getLong(ASKED_UPDATE, 0L)
+
+    fun setAskedForUpdate(context: Context, at: Long) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putLong(ASKED_UPDATE, at).apply()
     }
 
     /** When the list was last taken off the phone, or null if it never has been. */

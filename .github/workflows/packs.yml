@@ -1,0 +1,141 @@
+name: packs
+
+# The data the app downloads (VERIFICATION §100). Two ways to run:
+#
+#   On its own, when packs.json changes on main: publishes the packs it describes if they are
+#   not published yet. The first set is cut from v0.23.0, the last app that carried everything.
+#
+#   By hand, with a new tag such as `data-2`, after retraining or changing the photographs:
+#   makes every pack from source, publishes them, and leaves the new packs.json as an artefact
+#   to commit. A pack that did not change keeps its name, and no phone fetches it again.
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/src/main/assets/packs.json', '.github/workflows/packs.yml']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'A new data release to make from source, e.g. data-2'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  packs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # -- as described -------------------------------------------------------------------
+
+      - name: Publish what packs.json describes
+        if: ${{ !inputs.tag }}
+        run: |
+          if python3 training/tools/check_packs.py; then exit 0; fi
+          TAG=$(python3 -c "import json;print(json.load(open('app/src/main/assets/packs.json'))['tag'])")
+          if [ "${TAG}" != "data-1" ]; then
+            echo "::error::${TAG} is not published. Run this workflow by hand to make it."
+            exit 1
+          fi
+          gh release download v0.23.0 --pattern '*.apk' --output last-whole.apk
+          python3 training/tools/build_packs.py --apk last-whole.apk --tag "${TAG}" --out packs --check
+          # A prerelease, so that the newest *app* is still what "latest" means.
+          gh release view "${TAG}" >/dev/null 2>&1 || gh release create "${TAG}" --prerelease \
+            --target "${GITHUB_SHA}" --title "Data for the app (${TAG})" \
+            --notes "Fetched by the app itself. There is nothing here to install."
+          gh release upload "${TAG}" packs/* --clobber
+          python3 training/tools/check_packs.py
+
+      # -- from source ----------------------------------------------------------------------
+
+      # The 335 MB model is not in the repo. It is rebuilt here from the 4 MB head and a
+      # pinned public checkpoint, so a release APK is reproducible from source rather than
+      # a binary someone once made and nobody can regenerate.
+      - uses: actions/setup-python@v5
+        if: inputs.tag
+        with:
+          python-version: '3.11'
+
+      - name: Cache the BioCLIP checkpoint
+        if: inputs.tag
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: bioclip-v1
+
+      - name: Export the model
+        if: inputs.tag
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e 'training[torch,export]' --extra-index-url https://download.pytorch.org/whl/cpu
+          lifelist-export \
+            --head shared/model/head.npz \
+            --meta shared/model/model_meta.json \
+            --out data/lifelist.onnx -v
+          ls -lh data/
+
+      # The 149 MB BirdNET graph, pinned by digest in shared/birdnet/models.lock.json. The
+      # digest lives in the repository rather than being read from the mirror's own manifest:
+      # a mirror that swapped the model would swap its manifest in the same breath.
+      - name: Fetch the BirdNET model
+        if: inputs.tag
+        run: |
+          lifelist-birdnet-model --out data/birdnet.onnx -v
+          ls -lh data/birdnet.onnx
+
+      # 3,462 CC-licensed photographs by named people. The index is committed; the bytes
+      # belong to the bucket, and every one carries its photographer into the app.
+      - name: Fetch reference photos
+        if: inputs.tag
+        run: |
+          lifelist-reference-photos \
+            --index shared/model/reference_photos.json \
+            --out data/reference -v
+          du -sh data/reference
+
+      # Denmark's checklist, and a 240 px photograph for the species the model cannot identify.
+      # The model's own keep their 500 px plates above, because those get drawn full-width (§37).
+      - name: Fetch the checklist photos
+        if: inputs.tag
+        run: |
+          lifelist-reference-photos \
+            --index shared/model/checklist_photos.json \
+            --out data/checklist \
+            --size small -v
+          du -sh data/checklist
+
+      # Copied, not fetched. They were downloaded from xeno-canto on every tag, a bug in our own
+      # conversion threw every one of them away, and the check that noticed ran after the release
+      # was already published — so every build since v0.11.4 went out red and silent (§97).
+      - name: Reference recordings
+        if: inputs.tag
+        run: |
+          mkdir -p data/reference-audio
+          cp shared/audio/*.opus shared/audio/credits.json data/reference-audio/
+          got=$(ls data/reference-audio/*.opus | wc -l)
+          want=$(python -c "import json;print(len(json.load(open('shared/model/reference_audio.json'))))")
+          echo "${got} of ${want} reference recordings"
+          if [ "${got}" -lt "${want}" ]; then
+            echo "::error::only ${got} of ${want} recordings are in shared/audio"
+            exit 1
+          fi
+
+      - name: Cut the packs, and publish them
+        if: inputs.tag
+        run: |
+          python3 training/tools/build_packs.py --assets data --tag "${{ inputs.tag }}" --out packs
+          gh release create "${{ inputs.tag }}" packs/* --prerelease \
+            --title "Data for the app (${{ inputs.tag }})" \
+            --notes "Fetched by the app itself. There is nothing here to install."
+          python3 training/tools/check_packs.py
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.tag
+        with:
+          name: packs-json-to-commit
+          path: app/src/main/assets/packs.json

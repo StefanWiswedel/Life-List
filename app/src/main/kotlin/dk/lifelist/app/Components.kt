@@ -109,7 +109,7 @@ fun thousands(n: Int): String = "%,d".format(java.util.Locale.UK, n)
 fun rememberPicture(what: Any?, pixels: Int): Bitmap? {
     if (what == null) return null
     val pictures = LocalPictures.current
-    val picture by produceState(pictures.ready(what, pixels), what, pixels) {
+    val picture by produceState(pictures.ready(what, pixels), what, pixels, pictures) {
         if (value == null || pictures.ready(what, pixels) == null) {
             value = withContext(Dispatchers.IO) { pictures.load(what, pixels) }
         }

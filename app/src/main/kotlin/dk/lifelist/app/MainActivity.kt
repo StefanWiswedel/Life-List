@@ -202,8 +202,72 @@ fun App() {
     val drafts by store.drafts.items.collectAsState()
     val deleted by store.deleted.items.collectAsState()
 
-    val references = remember { ReferencePhotos(context) }
-    val referenceAudio = remember { ReferenceAudio(context) }
+    // -- the data, which is not in the app ---------------------------------------------------
+
+    val packs = remember { Packs.of(context) }
+    val data by packs.state.collectAsState()
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { packs.look(); Updates.tidy(context) } }
+    val references by produceState(ReferencePhotos(null), Packs.PHOTOS in data.here) {
+        // Read once out of sight: the credits alone are a megabyte.
+        value = withContext(Dispatchers.IO) { ReferencePhotos(packs.file(Packs.PHOTOS)).also { it.available } }
+    }
+    val referenceAudio by produceState(ReferenceAudio(context, null), Packs.SOUNDS in data.here) {
+        value = withContext(Dispatchers.IO) { ReferenceAudio(context, packs.file(Packs.SOUNDS)).also { it.available } }
+    }
+    var costly by remember { mutableStateOf<Pair<Long, () -> Unit>?>(null) }
+    /** At once on wifi, and after a question on anything paid for by the megabyte. */
+    fun fetching(bytes: Long, then: () -> Unit) { if (Packs.metered(context)) costly = bytes to then else then() }
+    fun fetchData() = fetching(data.toCome.takeIf { it > 0 }?.let { it - data.arrived } ?: packs.missing().sumOf { it.size }) { packs.fetch() }
+
+    var update by remember { mutableStateOf<Update?>(null) }
+    /** Bytes so far, while a new version is arriving. */
+    var updating by remember { mutableStateOf<Long?>(null) }
+    var updateFile by remember { mutableStateOf<java.io.File?>(null) }
+    var updateNote by remember { mutableStateOf<String?>(null) }
+    suspend fun lookForUpdate() {
+        updateNote = "Looking…"
+        withContext(Dispatchers.IO) { runCatching { Updates.look() } }.fold(
+            {
+                Prefs.setAskedForUpdate(context, System.currentTimeMillis())
+                update = it
+                updateNote = if (it == null) "This is the newest version." else "Version ${it.version} is out. It is on the home screen."
+            },
+            { updateNote = "Could not reach GitHub to ask." },
+        )
+    }
+    LaunchedEffect(Unit) { if (Updates.due(context, System.currentTimeMillis())) lookForUpdate() }
+    fun install(file: java.io.File) {
+        runCatching { Updates.install(context, file) }.onFailure { updateNote = "Android would not open the installer." }
+    }
+    fun fetchUpdate(it: Update) = fetching(it.size) {
+        if (updating == null) scope.launch {
+            updating = 0L; updateNote = null
+            val got = withContext(Dispatchers.IO) {
+                runCatching { Updates.fetch(context, it) { bytes -> updating = bytes; true } }
+            }
+            updating = null
+            got.fold({ file -> updateFile = file; install(file) }, { updateNote = "The download stopped. What arrived is kept." })
+        }
+    }
+    val notices = listOfNotNull(
+        packNotice(data, packs.missing(), ::fetchData, packs::pause),
+        update?.let { new ->
+            val bytes = updating
+            val file = updateFile
+            when {
+                bytes != null -> Notice(
+                    "update", "Getting version ${new.version}", "${bytes / 1_000_000} of ${megabytes(new.size)}",
+                    progress = (bytes.toFloat() / new.size).coerceIn(0f, 1f),
+                )
+                file != null -> Notice("update", "Version ${new.version} is ready", updateNote ?: "Your list stays as it is.", "Install") { install(file) }
+                else -> Notice(
+                    "update", "Version ${new.version} is out",
+                    updateNote?.takeIf { it.startsWith("The download") } ?: "${megabytes(new.size)}. Your list stays as it is.", "Get it",
+                ) { fetchUpdate(new) }
+            }
+        },
+    )
+
     val wikipedia = remember { Wikipedia(context) }
     val redList = remember { RedList(context) }
     val characters = remember { CharacterAssets(context) }
@@ -252,11 +316,13 @@ fun App() {
     // absence of a model is a state rather than a crash.
     val names = remember { lazy { loadNames(context) } }
     val vision = remember { lazy { TaxonomyAssets.loadTaxonomy(context).renamed(names.value.english) } }
-    val loaded by produceState<Loaded?>(initialValue = null) {
+    val loaded by produceState<Loaded?>(initialValue = null, data.looked, Packs.PHOTO_MODEL in data.here) {
+        value = null
+        if (!data.looked) return@produceState
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val meta = TaxonomyAssets.loadMeta(context)
-                Loaded(Identifier.openOrReport(context, vision.value, meta.temperature), meta)
+                Loaded(Identifier.openOrReport(packs.file(Packs.PHOTO_MODEL), vision.value, meta.temperature), meta)
             }.getOrElse {
                 Loaded(Identifier.Companion.Outcome.Failed("assets: ${it.message}"), null)
             }
@@ -371,8 +437,8 @@ fun App() {
         null,
         problem = failure?.let { "The model stopped before it finished. Your photo is safe, so name it yourself or try again." }
             ?: when (loaded?.outcome) {
-                is Identifier.Companion.Outcome.NotBundled ->
-                    "This build has no photo model in it. Your photo is safe, so name it yourself."
+                is Identifier.Companion.Outcome.NotHere ->
+                    "The app's data is not downloaded yet, so it cannot name photos. Yours is safe. Name it yourself, or save it and come back."
                 is Identifier.Companion.Outcome.Failed ->
                     "The photo model would not open. Your photo is safe, so name it yourself. Closing the app and opening it again may help."
                 else -> "Your photo is safe. Name it yourself, or try again."
@@ -735,7 +801,7 @@ fun App() {
 
     fun startListening() {
         val model = listener ?: run {
-            listenNote = "The sound model is not in this build."
+            listenNote = NO_SOUND_MODEL
             return
         }
         store.discardClips(synchronized(sessionClips) { sessionClips.toList() })
@@ -872,20 +938,23 @@ fun App() {
     // A phone lying in the grass listening is not being touched, and the display timing out
     // takes the microphone with it.
     val view = LocalView.current
-    DisposableEffect(listening) {
-        view.keepScreenOn = listening
+    val awake = listening || data.running || updating != null
+    DisposableEffect(awake) {
+        view.keepScreenOn = awake
         onDispose { view.keepScreenOn = false }
     }
 
     // Opened when the screen is first visited, not at launch: mapping 149 MB for a feature
     // nobody has opened is a second of cold start spent on nothing.
-    LaunchedEffect(here is Place.Listen) {
-        if (here !is Place.Listen || listener != null) return@LaunchedEffect
+    LaunchedEffect(here is Place.Listen, data.looked, Packs.SOUND_MODEL in data.here) {
+        if (here !is Place.Listen || listener != null || !data.looked) return@LaunchedEffect
         thread {
-            when (val opened = Listener.openOrReport(context)) {
-                is Listener.Companion.Outcome.Ready -> listener = opened.listener
-                is Listener.Companion.Outcome.NotBundled ->
-                    listenNote = "This build does not carry the sound model."
+            when (val opened = Listener.openOrReport(context, packs.file(Packs.SOUND_MODEL))) {
+                is Listener.Companion.Outcome.Ready -> {
+                    listener = opened.listener
+                    if (listenNote == NO_SOUND_MODEL) listenNote = null
+                }
+                is Listener.Companion.Outcome.NotHere -> listenNote = NO_SOUND_MODEL
                 is Listener.Companion.Outcome.Failed ->
                     listenNote = "The sound model would not open: ${opened.reason}"
             }
@@ -987,6 +1056,7 @@ fun App() {
                             it, records, waiting = drafts.size,
                             go = { to -> if (to == Place.Capture()) letGo(); go(to) },
                             onSettings = { settings = true },
+                            notices = notices,
                         )
 
                         is Place.Branch -> BranchScreen(it, place, records, ::go, ::home, ::pop)
@@ -1313,6 +1383,13 @@ fun App() {
     if (settings) SettingsSheet(
         lastBackup = remember(settings) { Backup.last(context) },
         waiting = drafts.size, enabled = book != null && !copying,
+        data = when {
+            !data.looked -> "Checking the downloaded data."
+            packs.missing().isEmpty() -> "Photos, sounds and both models are on this phone, ${megabytes(packs.wanted.sumOf { it.size })}."
+            else -> "${megabytes(packs.missing().sumOf { it.size })} of data is not downloaded yet. The home screen has the button."
+        },
+        updateNote = updateNote,
+        onUpdate = { scope.launch { lookForUpdate() } },
         onCertainty = { settings = false; thresholdSheet = true },
         onBackUp = { settings = false; backUpTo.launch(Backup.fileName()) },
         onRestore = {
@@ -1327,6 +1404,15 @@ fun App() {
         onChange = { target = it; Prefs.setTarget(context, it) },
         onDismiss = { thresholdSheet = false },
     )
+    costly?.let { (bytes, then) ->
+        AlertDialog(
+            onDismissRequest = { costly = null },
+            title = { Text("Use mobile data?") },
+            text = { Text("This is ${megabytes(bytes)}, and the phone is not on wifi.") },
+            confirmButton = { TextButton({ costly = null; then() }) { Text("Download now") } },
+            dismissButton = { TextButton({ costly = null }) { Text("Wait for wifi") } },
+        )
+    }
     askingWhere?.let {
         AlertDialog(
             onDismissRequest = { askingWhere = null },
@@ -1444,6 +1530,9 @@ private fun SettingsSheet(
     lastBackup: String,
     waiting: Int,
     enabled: Boolean,
+    data: String,
+    updateNote: String?,
+    onUpdate: () -> Unit,
     onCertainty: () -> Unit,
     onBackUp: () -> Unit,
     onRestore: () -> Unit,
@@ -1462,7 +1551,11 @@ private fun SettingsSheet(
             Press("Restore from a backup", onRestore, Modifier.fillMaxWidth(), enabled = enabled)
             // The only way to install this app is to sideload it, and "I see no difference" is
             // otherwise impossible to tell from "this is still last week's".
-            Quiet("Version ${BuildConfig.VERSION_NAME}")
+            Press("Look for a new version", onUpdate, Modifier.fillMaxWidth())
+            Quiet(listOfNotNull("Version ${BuildConfig.VERSION_NAME}.", updateNote).joinToString(" "))
+            Quiet(data)
         }
     }
 }
+
+private const val NO_SOUND_MODEL = "The app's data is not downloaded yet, so it cannot name sounds. The button is on the home screen."

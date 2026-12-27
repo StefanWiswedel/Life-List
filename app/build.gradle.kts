@@ -44,6 +44,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Every phone this has been put on. The other three kinds of processor were 55 MB.
+            ndk { abiFilters += "arm64-v8a" }
             signingConfig = signingConfigs.getByName("sideload")
         }
         debug {
@@ -60,17 +62,9 @@ android {
     // version is a stack trace against unknown code.
     buildFeatures { compose = true; buildConfig = true }
 
-    androidResources {
-        // The model must stay uncompressed so ONNX Runtime can memory-map it straight out
-        // of the APK. Compressed, a 350 MB asset would be inflated to disk on first run —
-        // slow, and it would double the storage the app occupies.
-        noCompress += "onnx"
-    }
-
     testOptions { unitTests { isIncludeAndroidResources = true } }
 
     packaging {
-        // A 350 MB asset pushes past the legacy zip layout.
         jniLibs { useLegacyPackaging = false }
     }
 }

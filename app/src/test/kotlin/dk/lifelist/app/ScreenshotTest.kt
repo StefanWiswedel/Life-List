@@ -123,6 +123,17 @@ class ScreenshotTest {
 
     @Test fun `birds`() = shoot { BranchScreen(book, Place.Branch("Birds"), mine, {}, {}, {}) }
 
+    @Test fun `home, fetching its data`() = shoot {
+        val some = listOf(Pack(Packs.PHOTOS, "a", "", 217_150_512, ""), Pack(Packs.SOUNDS, "b", "", 16_003_480, ""))
+        HomeScreen(
+            book, mine, 0, {}, {},
+            listOfNotNull(
+                packNotice(Packs.State(true, emptySet(), true, 120_000_000, 233_153_992), some, {}, {}),
+                Notice("update", "Version 0.25.0 is out", "70 MB. Your list stays as it is.", "Get it"),
+            ),
+        )
+    }
+
     @Test fun `home, first time`() = shoot { HomeScreen(book, emptyList(), 0, {}, {}) }
 
     @Test fun `beetles`() = shoot { BranchScreen(book, Place.Branch("Insects", "Beetles"), mine, {}, {}, {}) }

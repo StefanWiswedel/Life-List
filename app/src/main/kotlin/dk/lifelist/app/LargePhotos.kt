@@ -10,9 +10,8 @@ import java.net.URL
 /**
  * A bigger copy of a photograph the app already has, when there is signal.
  *
- * The app is offline-first and stays offline-first: both models are bundled, both taxonomies
- * are bundled, identification never touches a network and never will. This is the one
- * exception and it is deliberately the smallest one that solves the problem.
+ * The app is offline-first: once its data is on the phone ([Packs]), identification never
+ * touches a network and never will. This is the smallest exception that solves the problem.
  *
  * The problem is arithmetic. 18,957 checklist species ship a 240 px photograph, which is more
  * than a 64 dp row needs and visibly soft drawn full-width on a species page — the exact
@@ -73,7 +72,7 @@ class LargePhotos(private val context: Context) {
     }
 
     companion object {
-        const val USER_AGENT = "LifeList/0.13 (https://github.com/StefanWiswedel/Life-List)"
+        val USER_AGENT = "LifeList/${BuildConfig.VERSION_NAME} (https://github.com/StefanWiswedel/Life-List)"
 
         /**
          * iNaturalist's open-data bucket, the same host the bundled photographs came from.

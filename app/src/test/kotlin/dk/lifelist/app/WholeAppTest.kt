@@ -105,6 +105,40 @@ class WholeAppTest {
         app.waitUntil(10_000) { list().isNotEmpty() }
     }
 
+    // -- the data ------------------------------------------------------------------------
+
+    @Test fun `without its data the app says so, and everything else works`() {
+        waitFor("Life List needs its data")
+        waitFor("736 MB, once")
+        shot("home-no-data")
+        app.onNodeWithContentDescription("Settings and backup").performClick()
+        waitFor("736 MB of data is not downloaded yet")
+        waitFor("Look for a new version")
+        shot("settings")
+    }
+
+    /** With LIFELIST_PACKS pointing at real ones: the photographs come straight out of the zip. */
+    @Test fun `the real photographs, out of the real pack`() {
+        val from = System.getenv("LIFELIST_PACKS")
+        assumeTrue("LIFELIST_PACKS", from != null)
+        val wanted = Packs.of(app.activity).wanted
+        for (name in listOf(Packs.PHOTOS, Packs.SOUNDS)) {
+            val file = File(from!!, wanted.first { it.name == name }.file)
+            val pictures = ReferencePhotos(file.takeIf { name == Packs.PHOTOS })
+            val sounds = ReferenceAudio(app.activity, file.takeIf { name == Packs.SOUNDS })
+            val tree = ChecklistAssets(app.activity).checklist.species.keys
+            if (name == Packs.PHOTOS) {
+                val have = tree.filter { pictures.has(it) }
+                assertTrue("${have.size} have a photo", have.size > 12_000)
+                have.shuffled(java.util.Random(1)).take(200).forEach { assertTrue("$it", pictures.load(it, 200) != null) }
+            } else {
+                val have = tree.filter { sounds.credit(it) != null }
+                assertTrue("${have.size} have a sound", have.size > 400)
+                have.take(20).forEach { assertTrue(File(sounds.clip(it)!!).length() > 1_000) }
+            }
+        }
+    }
+
     // -- finding -------------------------------------------------------------------------
 
     /** "Even though I wrote seven, it only picks up the ladybird if I put a space after." */
@@ -268,11 +302,10 @@ class WholeAppTest {
     }
 
     @Test fun `without a model there is no answer, and never a made-up one`() {
-        assumeTrue("a build with the photo model in it", "lifelist.onnx" !in assets())
         pick()
         waitFor("No answer this time")
         shot("no-model")
-        waitFor("This build has no photo model")
+        waitFor("data is not downloaded yet")
         for (invented in listOf("Tortoiseshell", "Mallard", "Carabus", "%")) assertTrue(invented, !there(invented))
         assertEquals("already safe", 1, waiting().size)
 
@@ -299,7 +332,6 @@ class WholeAppTest {
     }
 
     @Test fun `naming the photograph yourself puts that name on it`() {
-        assumeTrue("lifelist.onnx" !in assets())
         pick()
         waitFor("No answer this time")
         tap("Name it")
@@ -317,7 +349,6 @@ class WholeAppTest {
     }
 
     @Test fun `two animals from the gallery are two sightings`() {
-        assumeTrue("lifelist.onnx" !in assets())
         pick(2)
         waitFor("Do they show the same thing?")
         shot("two")

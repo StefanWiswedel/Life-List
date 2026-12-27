@@ -33,7 +33,6 @@ class Listener(
 ) : AutoCloseable {
 
     companion object {
-        const val MODEL_ASSET = "birdnet.onnx"
         const val TAXONOMY_ASSET = "audio_taxonomy.json"
         const val CLASSES_ASSET = "birdnet_classes.json"
 
@@ -52,37 +51,28 @@ class Listener(
 
         sealed interface Outcome {
             data class Ready(val listener: Listener) : Outcome
-            data object NotBundled : Outcome
+            /** Not downloaded yet. */
+            data object NotHere : Outcome
             data class Failed(val reason: String) : Outcome
         }
 
-        fun openOrReport(context: Context): Outcome {
-            val bundled = runCatching {
-                context.assets.openFd(MODEL_ASSET).use { it.length }
-            }.getOrNull()
-            if (bundled == null || bundled <= 0L) return Outcome.NotBundled
+        fun openOrReport(context: Context, model: File?): Outcome {
+            if (model == null) return Outcome.NotHere
 
-            return runCatching { Outcome.Ready(open(context)) }
+            return runCatching { Outcome.Ready(open(context, model)) }
                 .getOrElse { error ->
                     Outcome.Failed("${error::class.simpleName}: ${error.message ?: "no detail"}")
                 }
         }
 
-        /**
-         * Materialise the model as a file so ORT can map it, exactly as [Identifier] does —
-         * 149 MB through `readBytes()` would die on a device with a 256 MB heap while working
-         * everywhere with real RAM.
-         */
-        fun modelFile(context: Context): File = ModelFiles.materialise(context, MODEL_ASSET)
-
-        fun open(context: Context): Listener {
+        fun open(context: Context, model: File): Listener {
             val environment = OrtEnvironment.getEnvironment()
             val options = OrtSession.SessionOptions().apply {
                 setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceAtMost(4))
                 setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             }
             return Listener(
-                environment.createSession(modelFile(context).absolutePath, options),
+                environment.createSession(model.absolutePath, options),
                 environment,
                 TaxonomyAssets.loadTaxonomy(context, TAXONOMY_ASSET),
                 AudioAssets.loadClasses(context, CLASSES_ASSET),

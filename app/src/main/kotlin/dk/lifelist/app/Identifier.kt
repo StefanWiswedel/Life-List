@@ -4,12 +4,11 @@ import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
-import android.content.Context
 import android.graphics.Bitmap
-import java.io.File
 import dk.lifelist.core.Rollup
 import dk.lifelist.core.RollupResult
 import dk.lifelist.core.Taxonomy
+import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.exp
 import kotlin.math.min
@@ -33,8 +32,6 @@ class Identifier(
 ) : AutoCloseable {
 
     companion object {
-        const val MODEL_ASSET = "lifelist.onnx"
-
         /**
          * The outcome of trying to open the model, including *why* it failed.
          *
@@ -44,34 +41,25 @@ class Identifier(
          */
         sealed interface Outcome {
             data class Ready(val identifier: Identifier) : Outcome
-            data object NotBundled : Outcome
+            /** Not downloaded yet. */
+            data object NotHere : Outcome
             data class Failed(val reason: String) : Outcome
         }
 
-        fun openOrReport(context: Context, taxonomy: Taxonomy, temperature: Float): Outcome {
-            val bundled = runCatching {
-                context.assets.openFd(MODEL_ASSET).use { it.length }
-            }.getOrNull()
-            if (bundled == null || bundled <= 0L) return Outcome.NotBundled
+        fun openOrReport(model: File?, taxonomy: Taxonomy, temperature: Float): Outcome {
+            if (model == null) return Outcome.NotHere
 
-            return runCatching { Outcome.Ready(open(context, taxonomy, temperature)) }
+            return runCatching { Outcome.Ready(open(model, taxonomy, temperature)) }
                 .getOrElse { error ->
                     Outcome.Failed("${error::class.simpleName}: ${error.message ?: "no detail"}")
                 }
         }
 
         /**
-         * Materialise the model as a file, then let ONNX Runtime map it.
-         *
-         * Not `assets.open().readBytes()`. That pulls 335 MB into the Java heap, and
-         * Android's default heap is around 256 MB — it dies with OutOfMemoryError on a
-         * device while working fine anywhere with real RAM. Copying once to internal
-         * storage costs disk we have already spent, and lets ORT map the file instead of
-         * holding it twice.
+         * From a file, which ONNX Runtime maps. Reading 353 MB into the Java heap dies with
+         * OutOfMemoryError on a phone while working anywhere with real RAM.
          */
-        fun modelFile(context: Context): File = ModelFiles.materialise(context, MODEL_ASSET)
-
-        fun open(context: Context, taxonomy: Taxonomy, temperature: Float): Identifier {
+        fun open(model: File, taxonomy: Taxonomy, temperature: Float): Identifier {
             val environment = OrtEnvironment.getEnvironment()
             val options = OrtSession.SessionOptions().apply {
                 // §4.1: CPU execution provider, threads set deliberately rather than left
@@ -80,7 +68,7 @@ class Identifier(
                 setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             }
             return Identifier(
-                environment.createSession(modelFile(context).absolutePath, options),
+                environment.createSession(model.absolutePath, options),
                 environment, taxonomy, temperature,
             )
         }

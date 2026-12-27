@@ -74,82 +74,17 @@ jobs:
       - name: Rollup parity must hold before anything ships
         run: ./gradlew :core:test --no-daemon
 
-      # The 335 MB model is not in the repo. It is rebuilt here from the 4 MB head and a
-      # pinned public checkpoint, so a release APK is reproducible from source rather than
-      # a binary someone once made and nobody can regenerate.
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
+      # The models, photographs and recordings are not in the app: `packs.json` names them and
+      # the phone fetches them (§100). So before an app that needs them can be published, they
+      # have to be there, whole. A release that points at nothing is a release that names nothing.
+      - name: The data this version needs is there to be fetched
+        run: python3 training/tools/check_packs.py
 
-      - name: Cache the BioCLIP checkpoint
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/huggingface
-          key: bioclip-v1
-
-      - name: Export the model
+      - name: Copy in the lists
         run: |
-          python -m pip install --upgrade pip
-          pip install -e 'training[torch,export]' --extra-index-url https://download.pytorch.org/whl/cpu
-          lifelist-export \
-            --head shared/model/head.npz \
-            --meta shared/model/model_meta.json \
-            --out app/src/main/assets/lifelist.onnx -v
-          cp shared/model/taxonomy.json shared/model/model_meta.json app/src/main/assets/
-          # Committed, not fetched: it is a megabyte of text, and the app is offline-first.
-          cp shared/model/wikipedia.json app/src/main/assets/
-          # Optional, and the app draws no rows without it — which is a silent failure, so the
-          # copy is guarded rather than assumed. See VERIFICATION.md section 55.
-          if [ -f shared/model/redlist.json ]; then
-            cp shared/model/redlist.json app/src/main/assets/
-          else
-            echo "::warning::no shared/model/redlist.json — shipping without Red List data"
-          fi
+          cp shared/model/{checklist,names,clues,outlines,taxonomy,model_meta}.json app/src/main/assets/
+          cp shared/model/{wikipedia,redlist,audio_taxonomy,birdnet_classes}.json app/src/main/assets/
           ls -lh app/src/main/assets/
-
-      # The 149 MB BirdNET graph, pinned by digest in shared/birdnet/models.lock.json. The
-      # digest lives in the repository rather than being read from the mirror's own manifest:
-      # a mirror that swapped the model would swap its manifest in the same breath.
-      - name: Fetch the BirdNET model
-        run: |
-          lifelist-birdnet-model --out app/src/main/assets/birdnet.onnx -v
-          cp shared/model/audio_taxonomy.json shared/model/birdnet_classes.json app/src/main/assets/
-          ls -lh app/src/main/assets/birdnet.onnx
-
-      # 3,462 CC-licensed photographs by named people. The index is committed; the bytes
-      # belong to the bucket, and every one carries its photographer into the app.
-      - name: Fetch reference photos
-        run: |
-          lifelist-reference-photos \
-            --index shared/model/reference_photos.json \
-            --out app/src/main/assets/reference -v
-          du -sh app/src/main/assets/reference
-
-      # Denmark's checklist, and a 240 px photograph for the species the model cannot identify.
-      # The model's own keep their 500 px plates above, because those get drawn full-width (§37).
-      - name: Fetch the checklist photos
-        run: |
-          cp shared/model/{checklist,names,clues,outlines}.json app/src/main/assets/
-          lifelist-reference-photos \
-            --index shared/model/checklist_photos.json \
-            --out app/src/main/assets/checklist \
-            --size small -v
-          du -sh app/src/main/assets/checklist
-
-      # Copied, not fetched. They were downloaded from xeno-canto on every tag, a bug in our own
-      # conversion threw every one of them away, and the check that noticed ran after the release
-      # was already published — so every build since v0.11.4 went out red and silent (§97).
-      - name: Reference recordings
-        run: |
-          mkdir -p app/src/main/assets/reference-audio
-          cp shared/audio/*.opus shared/audio/credits.json app/src/main/assets/reference-audio/
-          got=$(ls app/src/main/assets/reference-audio/*.opus | wc -l)
-          want=$(python -c "import json;print(len(json.load(open('shared/model/reference_audio.json'))))")
-          echo "${got} of ${want} reference recordings"
-          if [ "${got}" -lt "${want}" ]; then
-            echo "::error::only ${got} of ${want} recordings are in shared/audio"
-            exit 1
-          fi
 
       - name: Build release APK
         run: |
@@ -163,6 +98,11 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk \
              "dist/life-list-${{ steps.version.outputs.name }}.apk"
           ls -l dist
+          # The point of §100. If something heavy finds its way back in, say so here.
+          if [ "$(stat -c %s dist/*.apk)" -gt 150000000 ]; then
+            echo "::error::the app is over 150 MB: is there data in it that belongs in a pack?"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -181,9 +121,9 @@ jobs:
             Installs over the version you have, and keeps your list. Android will warn that
             it is not from the Play Store.
 
-            About 850 MB, and works with no signal. It carries both identification models,
-            Denmark's list of 14,541 species with photographs of most of them, and 731
-            reference recordings.
+            The first time, the app fetches its data from inside: photographs, recordings and
+            both identification models, 736 MB, or 233 MB if you are updating from 0.23 or
+            earlier. After that it works with no signal, and an update is only the app.
 
             **Powered by BirdNET** — BirdNET+ V3.0 developer preview (Preview 3.1),
             CC BY-SA 4.0, Lasseck, Eibl, Klinck & Kahl 2026.

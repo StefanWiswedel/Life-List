@@ -55,6 +55,8 @@ When trading off, trade in favour of a record being keepable at the rank the evi
 | reference sound | xeno-canto, **731 of 795 species**, ten-second Opus clips, **committed in `shared/audio/`** (§69, §97) |
 | the list itself | `RecordStore`: one instance, one locked `change`, fourteen days of copies, damaged files set aside, zip export and restore (§97) |
 | one tree of names | `Names.merge` — camera, microphone and checklist in one tree. **For the list only, never for identifying** (§97) |
+| the data | models, photographs, recordings: four files the app fetches once, 736 MB, named by size and SHA-256 in `app/src/main/assets/packs.json` (`Packs`, `Download`, §100) |
+| new versions | asked of GitHub once a day, offered on the home screen, installed by Android (`Updates`, §100) |
 | when and where | `Sighting.of` the photographs' own evidence. The phone's position is used only for a photo just taken (§97) |
 | running the app without a phone | `WholeAppTest`, Robolectric (§97) |
 | corrections | rename to any taxon, or retreat to a rank you trust; the model's answer is kept (§38, §40) |
@@ -77,7 +79,8 @@ When trading off, trade in favour of a record being keepable at the rank the evi
 | listening screen | a **live spectrogram** — ours, for eyes, never the model's (§74) |
 | audio honesty | the score is shown even when refused, coloured against its bar; playback never feeds the mic (§75, §76) |
 | what reaches the dial | detection floor **0.03**, measured — 0 of 801 classes fire on silence, hum or noise. It was 0.25 and quiet birds were invisible, not refused (§91) |
-| release workflow | tag `v*` → GitHub Release with an APK attached |
+| release workflow | tag `v*` → GitHub Release with an APK of about 70 MB. Fails if a pack it names is not published |
+| data workflow | `packs.yml` → a prerelease `data-N`. Run by hand after retraining, then commit the `packs.json` it leaves (§100) |
 
 ## Rules that have already earned their place
 
@@ -117,6 +120,10 @@ When trading off, trade in favour of a record being keepable at the rank the evi
 - **A list with nothing missing from it proves nothing.** The Long-tailed Tit was off the
   checklist from the day it was built, on 119,000 Danish records, because GBIF marks the name DOUBTFUL. The
   species a rule must not lose are named in `checklist.VOUCHED` (§99).
+
+- **An app and its data must not get out of step.** A model beside another model's taxonomy names
+  everything wrongly and looks healthy. Change `head.npz`, the leaves, or a photo index and
+  `test_packs.py` fails until new packs are cut (§100).
 
 ## Environment constraints that shaped the above
 

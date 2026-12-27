@@ -4537,6 +4537,39 @@ had parts. They all go to a page now, and the parts are listed there.
 
 ---
 
+## 100. The data leaves the app (27 Dec 2026)
+
+"Then just update the app instead of an 800+ mb APK each time." v0.23.0 was 860 MB: 503 MB of
+models, 215 MB of photographs, 16 MB of recordings, 55 MB of code for processors this has never
+been put on, and the app.
+
+**They had not changed.** The models in v0.21, v0.22 and v0.23 have the same checksums. Every
+release sent the same 734 MB again.
+
+**And the models were on the phone twice**, once in the APK and once unpacked beside it, because
+ONNX Runtime wants a file. About 500 MB comes back.
+
+Now four packs, fetched once from inside the app. The two zips are read as they are, never
+unpacked. The first set is cut from v0.23.0 itself (`tools/build_packs.py --apk`), so the models
+are byte for byte what a phone already unpacked: updating checks those, keeps them, and fetches
+233 MB rather than 736.
+
+**What stops the wrong data being used.** `packs.json` is inside the app and gives size and
+SHA-256. A file gets its real name only after its checksum is right. A pack this version does not
+name is deleted. `test_packs.py` ties each pack to the committed files it is made from.
+
+**Dropped connections.** What arrived is kept and the rest asked for. `DownloadTest` does this to a
+real server that hangs up, restarts from zero, corrupts a byte, and disappears.
+
+**Without the data** the list, the tree, the search and the outlines all work, and a photograph
+taken is kept to be named later.
+
+**Not tested here:** a phone doing it. Android's own HTTP client, the installer prompt, and how
+long checking 503 MB takes on a Pixel are unseen. `packs.yml`'s from-source half is the old
+release recipe moved over, and has not run in its new place.
+
+---
+
 ## Open questions
 
 1. **Inference backend.** Accept the CPU-EP-first proposal in §1 above, or hold NNAPI as the

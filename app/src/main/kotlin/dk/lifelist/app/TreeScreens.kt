@@ -86,6 +86,8 @@ fun HomeScreen(
     waiting: Int,
     go: (Place) -> Unit,
     onSettings: () -> Unit,
+    /** Anything the app has to say about itself: data to fetch, a new version. */
+    notices: List<Notice> = emptyList(),
 ) {
     val seen = remember(records, book) { book.seen(records) }
     val recent = remember(records) { LifeList.recent(records, limit = 10) }
@@ -131,6 +133,7 @@ fun HomeScreen(
                     Text("Find any species", color = Look.Soft)
                 }
             }
+            items(notices, key = { "notice ${it.key}" }) { NoticeRow(it) }
             if (waiting > 0) item(key = "waiting") {
                 Row(
                     Modifier
@@ -149,7 +152,7 @@ fun HomeScreen(
             }
             if (recent.isNotEmpty()) item(key = "recent") {
                 LazyRow(
-                    contentPadding = PaddingValues(16.dp, if (waiting > 0) 14.dp else 2.dp, 16.dp, 14.dp),
+                    contentPadding = PaddingValues(16.dp, if (waiting > 0 || notices.isNotEmpty()) 14.dp else 2.dp, 16.dp, 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(recent, key = { it.id }) { record ->
@@ -167,7 +170,7 @@ fun HomeScreen(
                     }
                 }
             } else item(key = "welcome") {
-                Column(Modifier.padding(16.dp, if (waiting > 0) 16.dp else 4.dp, 16.dp, 20.dp)) {
+                Column(Modifier.padding(16.dp, if (waiting > 0 || notices.isNotEmpty()) 16.dp else 4.dp, 16.dp, 20.dp)) {
                     Heading("Start with anything alive")
                     Text(
                         "Take a photo, record a sound, or add a name you already know. " +

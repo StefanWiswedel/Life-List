@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The one directory other apps may be handed a file from, and only when you press Share. -->
 <paths>
+    <!-- A downloaded version of the app, handed to Android to install. -->
+    <cache-path name="updates" path="updates/" />
     <cache-path name="shared" path="shared/" />
 </paths>

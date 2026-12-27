@@ -2,15 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      The app's first and only network permission, added 26 Sep 2026 (§85).
-
-      Nothing on the identification path uses it and nothing ever should: both models are
-      bundled, both taxonomies are bundled, and every screen works with the aeroplane mode on.
-      What it buys is one thing — a species page showing a 240 px photograph can fetch the
-      1024 px one and keep it. 500 px for all 18,957 checklist species would be 762 MB of APK;
-      this is 0 MB and an upgrade that never blocks anything.
+      Three uses. The models, photographs and recordings, once (§100). A newer version of the
+      app, when there is one. A bigger photograph on a species page (§85). Identifying never
+      uses it: with the data on the phone, every screen works in aeroplane mode.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only to know wifi from mobile data before fetching 700 MB. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- To hand Android a new version of this app. It still asks you. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Coarse only, and never required: a sighting without a location is still a sighting. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

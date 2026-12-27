@@ -1,22 +1,24 @@
 package dk.lifelist.app
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.InputStream
+import java.util.zip.ZipFile
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
  * The photographs the identification screen compares against, and who took them.
  *
- * 2,294 CC-licensed images by named people, fetched into assets by CI. Credit is not a
+ * CC-licensed images by named people, read straight out of the zip they came in ([Packs]).
+ * Without the pack every answer is "there is none", which the screens already know how to draw. Credit is not a
  * nicety here: CC-BY and CC-BY-SA require it, and BUILD.md §8 called the obligation real
  * before there was a screen to put it on.
  */
-class ReferencePhotos(private val context: Context) : Pictures {
+class ReferencePhotos(pack: File?) : Pictures {
 
     @Serializable
     data class Credit(
@@ -27,6 +29,11 @@ class ReferencePhotos(private val context: Context) : Pictures {
         val ext: String? = null,
     )
 
+    private val zip: ZipFile? = pack?.let { runCatching { ZipFile(it) }.getOrNull() }
+
+    private fun open(path: String): InputStream =
+        zip?.let { it.getInputStream(it.getEntry(path) ?: return@let null) } ?: throw FileNotFoundException(path)
+
     private val json = Json { ignoreUnknownKeys = true }
 
     private val checklistCredits: Map<String, Credit> by lazy { load("$CHECKLIST/credits.json") }
@@ -34,7 +41,7 @@ class ReferencePhotos(private val context: Context) : Pictures {
     private val credits: Map<String, Credit> by lazy { load("$REFERENCE/credits.json") }
 
     private fun load(path: String): Map<String, Credit> = runCatching {
-        val text = context.assets.open(path).use { it.readBytes().decodeToString() }
+        val text = open(path).use { it.readBytes().decodeToString() }
         json.decodeFromString<Map<String, Credit>>(text)
     }.getOrDefault(emptyMap())
 
@@ -59,32 +66,32 @@ class ReferencePhotos(private val context: Context) : Pictures {
      *
      * Two directories for the species. `reference/` holds 500 px photographs of the ones the
      * model can identify, drawn full-width; `checklist/` holds 240 px of the rest, because 500
-     * px for all of them is 762 MB and an APK nobody sideloads. The bigger one wins.
+     * px for all of them is 762 MB. The bigger one wins.
      *
      * Decoded small rather than scaled down afterwards: eleven 500 px photographs at 56 dp is
      * 11 MB of heap for 200 KB of pixels anybody can see.
      */
     override fun load(what: Any, pixels: Int): Bitmap? {
         ready(what, pixels)?.let { return it }
-        val open: () -> InputStream = when (what) {
+        val source: () -> InputStream = when (what) {
             is Int -> {
                 val folder = when {
                     what.toString() in credits -> REFERENCE
                     what.toString() in checklistCredits -> CHECKLIST
                     else -> return null
                 }
-                { context.assets.open("$folder/$what.jpg") }
+                { open("$folder/$what.jpg") }
             }
             is String -> { { File(what).inputStream() } }
             else -> return null
         }
         return runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            open().use { BitmapFactory.decodeStream(it, null, bounds) }
+            source().use { BitmapFactory.decodeStream(it, null, bounds) }
             var sample = 1
             while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= pixels) sample *= 2
             val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            open().use { BitmapFactory.decodeStream(it, null, options) }
+            source().use { BitmapFactory.decodeStream(it, null, options) }
         }.getOrNull()?.also { cache.put(what to pixels, it) }
     }
 
@@ -99,6 +106,6 @@ class ReferencePhotos(private val context: Context) : Pictures {
         const val CHECKLIST = "checklist"
     }
 
-    /** True when this build shipped reference photos at all. */
+    /** True when the photographs are on the phone. */
     val available: Boolean by lazy { credits.isNotEmpty() }
 }

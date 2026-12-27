@@ -1,0 +1,48 @@
+{
+  "tag": "data-1",
+  "packs": [
+    {
+      "name": "photos",
+      "file": "photos-43346dc3d1.zip",
+      "url": "https://github.com/StefanWiswedel/Life-List/releases/download/data-1/photos-43346dc3d1.zip",
+      "size": 217150512,
+      "sha256": "43346dc3d1d667cc9038269fd299b4325f2e37cc247a6fa4562f8e2fbc3c5a72",
+      "made_from": {
+        "shared/model/reference_photos.json": "39bf50a48e3d19ca36a0ee9ea801fa61bb31c5daa7682bc6be10d14285bd1a32",
+        "shared/model/checklist_photos.json": "aac792589080ced3639c2d72a4bfb6330f7e518aeec1dce5d999f1ee872b67bb"
+      }
+    },
+    {
+      "name": "photo-model",
+      "file": "photo-model-5c62d2c61e.onnx",
+      "url": "https://github.com/StefanWiswedel/Life-List/releases/download/data-1/photo-model-5c62d2c61e.onnx",
+      "size": 353189520,
+      "sha256": "5c62d2c61ecf510f0245706224aaa17c5a12dd7c2e0b2d8a0b97636239399f8a",
+      "made_from": {
+        "shared/model/head.npz": "fe482b94da9a59691b395684891d749733b181c8a68615b315765f1c3def9234",
+        "shared/model/taxonomy.json#leaves": "8160325e0daff86101010e7711373ff6d86e1b85853411c6266aa5851a9e5a73"
+      }
+    },
+    {
+      "name": "sound-model",
+      "file": "sound-model-b77eda5827.onnx",
+      "url": "https://github.com/StefanWiswedel/Life-List/releases/download/data-1/sound-model-b77eda5827.onnx",
+      "size": 149354791,
+      "sha256": "b77eda5827064e1ca244ff16b4c4fc98040da1dc848ad0608683e6bda9f0e48c",
+      "made_from": {
+        "shared/birdnet/models.lock.json": "986d18530d25261cbb15792ae3ac6b90f94514bc71587351ca63a0504045cd9c",
+        "shared/model/birdnet_classes.json": "4f06f699ac3df4f99247392ce1498f5b1596bb8c9a540561617617e61591905d"
+      }
+    },
+    {
+      "name": "sounds",
+      "file": "sounds-cf2cba7136.zip",
+      "url": "https://github.com/StefanWiswedel/Life-List/releases/download/data-1/sounds-cf2cba7136.zip",
+      "size": 16003480,
+      "sha256": "cf2cba713652e769f55b1e0fc8494f1c215a8f85e2e4f2ce598f94ff78d3e698",
+      "made_from": {
+        "shared/audio/credits.json": "3ecfbc0e8c15d85d4908e9da2937cff9ae688f20ede8870dba79642b7310cea6"
+      }
+    }
+  ]
+}
