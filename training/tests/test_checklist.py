@@ -147,3 +147,15 @@ class TestDocument:
         assert doc["min_records"] == 5
         assert doc["country"] == "DK"
         assert "GBIF" in doc["source"]
+
+
+def test_a_vouched_species_survives_gbif_doubting_it() -> None:
+    """The Long-tailed Tit: 119,000 Danish records, and off the list for one word (§99)."""
+    from lifelist_train.checklist import VOUCHED, family_key, wanted
+
+    tit = {"key": 2495000, "status": "DOUBTFUL", "rank": "species", "records": 119246,
+           "lineage": {"kingdom": 1, "family": 2878}}
+    assert VOUCHED[2495000] == "Aegithalos caudatus"
+    assert wanted(tit, 5)
+    assert not wanted({**tit, "key": 1}, 5)
+    assert family_key({**tit, "key": 1973467}) == 6950

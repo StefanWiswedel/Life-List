@@ -1,7 +1,6 @@
 package dk.lifelist.app
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,28 +10,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,17 +35,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dk.lifelist.core.Finder
 import dk.lifelist.core.LifeList
 import dk.lifelist.core.ROOT_ID
 import dk.lifelist.core.Record
-import dk.lifelist.core.UNGROUPED
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -201,7 +186,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.before(
         }
     }
     if (why !is Why.Rename) item(key = "noname") {
-        Press("I don't know the name", onNoName, Modifier.fillMaxWidth().padding(16.dp, 14.dp, 16.dp, 0.dp))
+        Press("I don't know the name. Help me work it out", onNoName, Modifier.fillMaxWidth().padding(16.dp, 14.dp, 16.dp, 0.dp))
     }
     if (suggestions.guesses.isNotEmpty()) {
         title("The app's guesses")
@@ -227,106 +212,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.before(
             title("Seen lately")
             items(lately, key = { "l${it.id}" }) { record ->
                 TaxonLine(book, record.taxonId, true, yours[record.taxonId]) { onPick(record.taxonId) }
-            }
-        }
-    }
-}
-
-/**
- * For somebody with a picture in their head and no name to type.
- *
- * Tapping a photograph used to be enough to file a species in the first version of this. A
- * thumb slipping while scrolling put a Hooded Crow on the list, so now it asks.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun LookalikesScreen(book: Book, note: String, onKeep: (taxonId: Int, note: String?) -> Unit, onBack: () -> Unit) {
-    var group by rememberSaveable { mutableStateOf<String?>(null) }
-    var section by rememberSaveable { mutableStateOf<String?>(null) }
-    var asking by remember { mutableStateOf<Int?>(null) }
-    val pictures = LocalPictures.current
-    val faces = remember(book) { faces(book) }
-    val chosen = group
-    val typed = note.takeIf { it.isNotBlank() }
-
-    if (chosen == null) {
-        Column(Modifier.fillMaxSize().background(Color.White)) {
-            Top("What kind of thing was it?", onBack)
-            LazyColumn(Modifier.weight(1f)) {
-                items(book.tree.order, key = { it }) {
-                    Drawer(if (it == UNGROUPED) "Something else" else it, null, faces[it], null) { group = it }
-                }
-                item { Spacer(Modifier.navigationBarsPadding()) }
-            }
-        }
-        return
-    }
-    androidx.activity.compose.BackHandler { group = null; section = null }
-    val broad = groupTaxon(book, chosen)
-    val name = if (chosen == UNGROUPED) "an animal" else chosen.lowercase()
-    val shown = remember(book, chosen, section, pictures) {
-        book.tree.species(book.tree.branch(chosen, section)).asSequence()
-            .filter { pictures.has(it.taxonId) }.take(80).toList()
-    }
-    Column(Modifier.fillMaxSize().background(Color.White)) {
-        Top("Does one of these look right?", { group = null; section = null })
-        val sections = book.tree.sections(chosen)
-        if (sections.isNotEmpty()) {
-            Choose(
-                listOf("All") + sections.map { it.section!!.label }, section ?: "All",
-                { section = it.takeIf { it != "All" } }, Modifier.padding(16.dp, 0.dp, 16.dp, 10.dp),
-            )
-        }
-        LazyVerticalGrid(
-            GridCells.Adaptive(150.dp), Modifier.weight(1f),
-            contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Quiet("Most recorded in Denmark first. Looking alike is a start, not an identification.")
-            }
-            items(shown, key = { it.taxonId }) { species ->
-                Column(Modifier.clickable(role = Role.Button) { asking = species.taxonId }) {
-                    Thumb(null, species.taxonId, 164.dp)
-                    Spacer(Modifier.height(5.dp))
-                    val common = book.common(species.taxonId)
-                    Text(common?.let { AnnotatedString(it) } ?: book.latin(species.taxonId), fontWeight = FontWeight.SemiBold, lineHeight = 19.sp)
-                    if (common != null) Text(book.latin(species.taxonId), color = Look.Soft, lineHeight = 19.sp)
-                }
-            }
-            if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("There are no photos of these in the app.", color = Look.Soft)
-            }
-        }
-        Actions {
-            Press(
-                "Keep it as $name" + (typed?.let { ", noted “$it”" } ?: ""), { onKeep(broad, typed) },
-                Modifier.fillMaxWidth(),
-            )
-        }
-    }
-    asking?.let { id ->
-        ModalBottomSheet(
-            onDismissRequest = { asking = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                BigPicture(
-                    rememberPicture(id, 700), "Reference photo",
-                    pictures.credit(id)?.let { "Reference photo by ${it.credit}" }, 230.dp,
-                )
-                Text(book.title(id), style = MaterialTheme.typography.headlineSmall)
-                if (book.common(id) != null) Text(book.latin(id), fontSize = 18.sp)
-                Text("Looking alike is not an identification. Keep the name only if you are sure.", color = Look.Soft)
-                Press("Keep ${book.title(id)}", { asking = null; onKeep(id, typed) }, Modifier.fillMaxWidth(), main = true)
-                Press(
-                    "Keep as $name, noted “looked like ${book.title(id)}”",
-                    { asking = null; onKeep(broad, "Looked like ${book.title(id)}") }, Modifier.fillMaxWidth(),
-                )
             }
         }
     }

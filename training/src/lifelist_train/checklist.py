@@ -43,6 +43,30 @@ LIVING_KINGDOMS: frozenset[int] = frozenset({
 })
 
 
+#: Danish species that a rule here would wrongly leave out, checked one at a time (§99).
+#:
+#: The first seven are natives GBIF's backbone happens to mark DOUBTFUL — the Long-tailed Tit
+#: among them, on 119,000 Danish records. The rest are in the national register under a name
+#: that none of its three clauses connects to GBIF's.
+VOUCHED: dict[int, str] = {
+    2495000: "Aegithalos caudatus",
+    4535632: "Lasiommata megera",
+    4532297: "Dicallomera fascelina",
+    1973467: "Petrophora chlorosata",
+    4528694: "Crassa unitella",
+    4463337: "Betulapion simile",
+    1047396: "Chrysolina staphylaea",
+    3039285: "Hippophae rhamnoides",
+    1799135: "Orthosia incerta",
+    3992189: "Spinulum annotinum",
+    1957570: "Peribatodes secundaria",
+    4533202: "Apterogenum ypsillon",
+}
+
+#: GBIF files the Brown Silver-line, a geometer, among the plume moths.
+FAMILY_PUT_RIGHT: dict[int, int] = {1973467: 6950}
+
+
 @dataclass(frozen=True, slots=True)
 class Species:
     """One line of the checklist."""
@@ -86,7 +110,7 @@ def wanted(
     the record threshold is what separates "occurs in Denmark" from "somebody once typed this
     name into a database"; and the kingdom is what separates a life list from a census.
     """
-    if record.get("status") != ACCEPTED:
+    if record.get("status") != ACCEPTED and record.get("key") not in VOUCHED:
         return False
     if record.get("rank") not in LEAF_RANKS:
         return False
@@ -103,6 +127,8 @@ def family_key(record: Mapping[str, object]) -> int | None:
     Genuinely absent for a couple of hundred species — some algae and fungi are placed no
     finer than an order — and those are counted and reported rather than quietly dropped.
     """
+    if record.get("key") in FAMILY_PUT_RIGHT:
+        return FAMILY_PUT_RIGHT[record["key"]]
     lineage = record.get("lineage") or {}
     key = lineage.get("family") if isinstance(lineage, Mapping) else None
     return int(key) if key is not None else None

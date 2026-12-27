@@ -36,7 +36,7 @@ class TreeTest {
         val beetle = list.species.values.first { it.scientificName == "Coccinella septempunctata" }
         val branch = tree.branch("Insects", "Beetles")
         assertEquals(1, tree.found(branch, setOf(beetle.taxonId, 212)))
-        assertEquals(1441, branch.total)
+        assertEquals(1443, branch.total)
         val (at, of) = assertNotNull(tree.standing(beetle.taxonId))
         assertEquals(1, at)
         assertTrue(of > 30)

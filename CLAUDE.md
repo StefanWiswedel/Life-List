@@ -43,7 +43,8 @@ When trading off, trade in favour of a record being keepable at the rank the evi
 | getting about | one stack of `Place`s; Back is always the last page, at the same spot in it (§98) |
 | not kept yet | a photograph is saved as a draft before the model sees it; deleted sightings last 30 days (§98) |
 | looking a name up | `Finder` — English, Danish, Latin, from the second letter, forgiving (§98) |
-| Danish names | **9,910 of 14,541 species**, `shared/model/names.json`, shown on the species page (§98) |
+| seen, not photographed | shape, then size, then photographs likeliest for the month: `Clues`, `LookalikeScreens.kt`. **An answer reorders and never removes** (§99) |
+| Danish names | **9,917 of 14,553 species**, `shared/model/names.json`, shown on the species page (§98) |
 | screens | rendered on the JVM by Paparazzi — `./gradlew :app:recordPaparazziDebug` (§33) |
 | records | editable: settle the species later, add photos, place names, camera roll (§34) |
 | adding by hand | a species you identified yourself, no photo and no model — `unaided`, and it still counts (§79) |
@@ -61,12 +62,12 @@ When trading off, trade in favour of a record being keepable at the rank the evi
 | character data | `lifelist-characters` mines the Wikipedia bodies we already fetch — **82 genera, 42 of them insects**, 1 structured question so far (§95, §96) |
 | coverage | **3,482 leaves, 676 Lepidoptera** at ≥20 observations (§44) — up from 2,294 and 468 |
 | rarity | Red List badge, family progress, and **Danish recording effort per species** (§55, §72) |
-| checklist | **14,541 Danish species in 1,591 families** — seen in GBIF *and* vouched for by Denmark's national register (§81, §89, §90) |
+| checklist | **14,553 Danish species in 1,593 families** — seen in GBIF *and* vouched for by Denmark's national register (§81, §89, §90) |
 | what counts as Danish | two sources, no list: GBIF says what was seen, arter.dk says what lives here. Name, genus, synonym — three clauses (§90) |
 | sanity-checking it | `lifelist-audit` → a page of the weakest rows first: genus-only, rarest at the top. Every vertebrate is vouched by name (§92) |
 | index | families fullest first, species commonest first, the unfound shown and the un-nameable marked (§82) |
 | which build | the version is at the bottom of Settings, because sideloading makes that unknowable otherwise (§88) |
-| checklist photos | **12,450 of 14,541 species have one** (86%) — 500 px for the model's, 240 px for the rest (§83, §89) |
+| checklist photos | **12,462 of 14,553 species have one** (86%) — 500 px for the model's, 240 px for the rest (§83, §89) |
 | the one network call | a species page upgrades its 240 px photo to 1024 px when online, and nothing waits for it (§85) |
 | certainty | **the dial is an accuracy, not a probability** — one threshold per group (§58, §59) |
 | audio | §4A in both languages with a golden fixture; **801 BirdNET classes crossed, 795 leaves** (§60–62) |
@@ -112,6 +113,10 @@ When trading off, trade in favour of a record being keepable at the rank the evi
   stage that costs hours to re-run is the worst place to be wrong. Stage 3 is written because
   there is now somewhere to run it, and it follows the same rule: sharding, resume and failure
   handling are pure and tested; the fetcher and the encoder are injected.
+
+- **A list with nothing missing from it proves nothing.** The Long-tailed Tit was off the
+  checklist from the day it was built, on 119,000 Danish records, because GBIF marks the name DOUBTFUL. The
+  species a rule must not lose are named in `checklist.VOUCHED` (§99).
 
 ## Environment constraints that shaped the above
 

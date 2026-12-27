@@ -49,6 +49,7 @@ class ScreenshotTest {
         return Book(
             Names.merge(listOf(TaxonomyAssets.loadTaxonomy(context), audio), list).renamed(names.english),
             list, names, audio.nodes.values.filter { it.leafIndex != null }.map { it.taxonId }.toSet(),
+            loadClues(context),
         )
     }
 
@@ -116,11 +117,13 @@ class ScreenshotTest {
 
     // -- the tree ------------------------------------------------------------------------
 
-    @Test fun `home`() = shoot { HomeScreen(book, mine, 2, emptySet(), {}, {}, {}) }
+    @Test fun `home`() = shoot { HomeScreen(book, mine, 2, {}, {}) }
 
-    @Test fun `home with the insects open`() = shoot { HomeScreen(book, mine, 0, setOf("Insects"), {}, {}, {}) }
+    @Test fun `insects`() = shoot { BranchScreen(book, Place.Branch("Insects"), mine, {}, {}, {}) }
 
-    @Test fun `home, first time`() = shoot { HomeScreen(book, emptyList(), 0, emptySet(), {}, {}, {}) }
+    @Test fun `birds`() = shoot { BranchScreen(book, Place.Branch("Birds"), mine, {}, {}, {}) }
+
+    @Test fun `home, first time`() = shoot { HomeScreen(book, emptyList(), 0, {}, {}) }
 
     @Test fun `beetles`() = shoot { BranchScreen(book, Place.Branch("Insects", "Beetles"), mine, {}, {}, {}) }
 
@@ -156,7 +159,11 @@ class ScreenshotTest {
         )
     }
 
-    @Test fun `what kind of thing was it`() = shoot { LookalikesScreen(book, "", { _, _ -> }, {}) }
+    @Test fun `what kind of thing was it`() = shoot { LookalikesScreen(book, "", null, 6, { _, _ -> }, {}) }
+
+    @Test fun `which shape of bird`() = shoot { LookalikesScreen(book, "", "Birds", 6, { _, _ -> }, {}) }
+
+    @Test fun `which shape of insect`() = shoot { LookalikesScreen(book, "", "Insects", 6, { _, _ -> }, {}) }
 
     // -- sightings -----------------------------------------------------------------------
 

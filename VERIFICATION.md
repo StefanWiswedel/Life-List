@@ -4490,6 +4490,53 @@ not been run since this change.
 
 ---
 
+## 99. A bird that got away (27 Dec 2026)
+
+"What do I do if I see a bird that I can't record or photograph?" There was a page of the eighty
+most recorded birds. Now: which shape, about how big, and then photographs in order of how often
+Danes record each species around that month.
+
+**An answer reorders and never removes.** Every clue is a multiplier with a floor under it.
+Somebody who calls a hoverfly a wasp still finds it in the first twenty.
+
+**Does it help?** 300 sightings per group, drawn the way Danes report them, with the right shape
+and month. How often the species is in the first twenty photographs:
+
+| | every answer right | size one step out |
+|---|---|---|
+| Birds | 100% | 99% |
+| Arachnids | 96% | 91% |
+| Insects | 70% | 64% |
+
+These assume the right shape, which real people will not always give, so they are a ceiling. No
+person has been measured. Pinned loosely by `CluesTest`.
+
+**Where the clues come from.** Months: GBIF's Danish records (`tools/build_clues.py`), gathered by
+splitting the tree, because one facet query stops at about 1,200 species *without saying so*; the
+first file had 2,488 species in it and looked finished. Bird weight: AVONET, CC BY 4.0. Arthropod
+body length: Bonte et al. 2025, **CC BY-NC 4.0**, which is fine for a free app and would not be
+for a sold one. 2,716 species have a length; one without is neither helped nor hidden. Outlines:
+PhyloPic, credited under the shapes. Which family goes under which outline is ours, by hand
+(`tools/build_outlines.py`), and wants a naturalist's eye.
+
+**Colour is not asked.** No source has it for these species. It would have to be read off
+photographs and checked.
+
+**Bug: the Long-tailed Tit was not on the Danish list.** Nor the Wall Brown, nor ten others. Seven
+are marked DOUBTFUL in GBIF's backbone, which `wanted` took as a reason to drop them; five are in
+the national register under a name its clauses do not connect. Found by checking that every family
+an outline names exists. The camera could name them all along, so they could be logged, but had no
+page in the tree and counted for nothing. Checked against both models' species, so a species
+neither model knows could still be missing. `VOUCHED` keeps them through a rebuild.
+
+**A full rebuild of the list does not run today.** GBIF refuses facet offsets past about 10,000,
+and arter.dk's download answered with an empty archive. `tools/add_vouched.py` adds the twelve.
+
+**Drawers.** Some groups on the home page opened in place and some went to a page, by whether they
+had parts. They all go to a page now, and the parts are listed there.
+
+---
+
 ## Open questions
 
 1. **Inference backend.** Accept the CPU-EP-first proposal in §1 above, or hold NNAPI as the

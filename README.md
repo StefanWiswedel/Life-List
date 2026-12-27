@@ -19,7 +19,7 @@ equivalent in software you already have installed.
 ## Status
 
 In use, sideloaded from [Releases](https://github.com/StefanWiswedel/Life-List/releases). Photo
-and sound identification, an editable list, and Denmark's checklist of 14,541 species all work
+and sound identification, an editable list, and Denmark's checklist of 14,553 species all work
 offline. `CLAUDE.md` has the current state in detail.
 
 ## Layout

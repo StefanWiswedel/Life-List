@@ -1,0 +1,1726 @@
+[
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "duck",
+  "label": "Duck",
+  "hint": "Swimming, flat bill",
+  "fits": [
+   "Anatidae"
+  ],
+  "mistaken": [
+   "Podicipedidae",
+   "Rallidae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "goose",
+  "label": "Goose or swan",
+  "hint": "Big, long neck",
+  "fits": [
+   "Anser",
+   "Branta",
+   "Cygnus",
+   "Alopochen",
+   "Tadorna"
+  ],
+  "mistaken": [
+   "Anatidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/mark/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "coot",
+  "label": "Coot or moorhen",
+  "hint": "Dark, by the water",
+  "fits": [
+   "Rallidae"
+  ],
+  "mistaken": [
+   "Podicipedidae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "diver",
+  "label": "Diver, grebe or cormorant",
+  "hint": "Low in the water, dives",
+  "fits": [
+   "Gaviidae",
+   "Podicipedidae",
+   "Phalacrocoracidae"
+  ],
+  "mistaken": [
+   "Mergus",
+   "Mergellus",
+   "Alcidae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "gull",
+  "label": "Gull or tern",
+  "hint": "White and grey, long wings",
+  "fits": [
+   "Laridae",
+   "Stercorariidae"
+  ],
+  "mistaken": [
+   "Sulidae",
+   "Procellariidae"
+  ],
+  "credit": "Jason Dilworth",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "seabird",
+  "label": "Out at sea",
+  "hint": "Upright, or gliding low",
+  "fits": [
+   "Alcidae",
+   "Sulidae",
+   "Procellariidae",
+   "Hydrobatidae",
+   "Diomedeidae"
+  ],
+  "mistaken": [
+   "Stercorariidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "wader",
+  "label": "Wader",
+  "hint": "Long legs or bill, on mud or shore",
+  "fits": [
+   "Scolopacidae",
+   "Charadriidae",
+   "Haematopodidae",
+   "Recurvirostridae",
+   "Burhinidae",
+   "Glareolidae"
+  ],
+  "mistaken": [
+   "Rallidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "heron",
+  "label": "Heron, stork or crane",
+  "hint": "Tall, very long legs",
+  "fits": [
+   "Ardeidae",
+   "Ciconiidae",
+   "Gruidae",
+   "Threskiornithidae",
+   "Pelecanidae"
+  ],
+  "mistaken": [],
+  "credit": "Rebecca Groom",
+  "licence": "https://creativecommons.org/licenses/by/3.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "prey",
+  "label": "Bird of prey",
+  "hint": "Hooked bill, soars or hovers",
+  "fits": [
+   "Accipitridae",
+   "Falconidae",
+   "Pandionidae"
+  ],
+  "mistaken": [
+   "Corvidae",
+   "Cuculidae",
+   "Stercorariidae"
+  ],
+  "credit": "Richard Rich",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "owl",
+  "label": "Owl",
+  "hint": "Big round head",
+  "fits": [
+   "Strigidae",
+   "Tytonidae"
+  ],
+  "mistaken": [
+   "Caprimulgidae"
+  ],
+  "credit": "Caroline Legg",
+  "licence": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "crow",
+  "label": "Crow or magpie",
+  "hint": "Strong bill",
+  "fits": [
+   "Corvidae"
+  ],
+  "mistaken": [
+   "Turdus"
+  ],
+  "credit": "Marie Attard",
+  "licence": "https://creativecommons.org/publicdomain/mark/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "pigeon",
+  "label": "Pigeon or dove",
+  "hint": "Small head, plump",
+  "fits": [
+   "Columbidae",
+   "Pteroclididae"
+  ],
+  "mistaken": [],
+  "credit": "Amy Beauvois",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "pheasant",
+  "label": "Pheasant or partridge",
+  "hint": "Runs on the ground",
+  "fits": [
+   "Phasianidae",
+   "Otididae"
+  ],
+  "mistaken": [],
+  "credit": "Mattia Menchetti",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "woodpecker",
+  "label": "Woodpecker",
+  "hint": "Clings to trunks",
+  "fits": [
+   "Picidae"
+  ],
+  "mistaken": [
+   "Sittidae"
+  ],
+  "credit": "Steven Traver",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "creeper",
+  "label": "Creeps on bark",
+  "hint": "Tiny, up or down a trunk",
+  "fits": [
+   "Certhiidae",
+   "Sittidae"
+  ],
+  "mistaken": [
+   "Troglodytidae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "swallow",
+  "label": "Swallow or swift",
+  "hint": "Always in the air",
+  "fits": [
+   "Hirundinidae",
+   "Apodidae"
+  ],
+  "mistaken": [
+   "Meropidae"
+  ],
+  "credit": "Edwin Price",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "thrush",
+  "label": "Thrush or starling",
+  "hint": "Hops or runs on grass",
+  "fits": [
+   "Turdidae",
+   "Sturnidae",
+   "Oriolidae",
+   "Cinclidae"
+  ],
+  "mistaken": [
+   "Bombycillidae",
+   "Laniidae"
+  ],
+  "credit": "Edwin Price",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "wagtail",
+  "label": "Wagtail, pipit or lark",
+  "hint": "Walks, slim, open ground",
+  "fits": [
+   "Motacillidae",
+   "Alaudidae",
+   "Oenanthe",
+   "Calcariidae"
+  ],
+  "mistaken": [
+   "Emberizidae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "tit",
+  "label": "Tit",
+  "hint": "Small and round, acrobatic",
+  "fits": [
+   "Paridae",
+   "Aegithalidae",
+   "Panuridae",
+   "Remizidae",
+   "Regulidae"
+  ],
+  "mistaken": [
+   "Phylloscopidae"
+  ],
+  "credit": "Wouter Koch",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "slim",
+  "label": "Small, thin bill",
+  "hint": "Robins, warblers, flycatchers",
+  "fits": [
+   "Muscicapidae",
+   "Sylviidae",
+   "Phylloscopidae",
+   "Acrocephalidae",
+   "Locustellidae",
+   "Troglodytidae",
+   "Prunellidae",
+   "Cisticolidae",
+   "Cettiidae",
+   "Parulidae",
+   "Vireonidae"
+  ],
+  "mistaken": [
+   "Regulidae",
+   "Paridae",
+   "Motacillidae"
+  ],
+  "credit": "Anthony Caravaggi",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "finch",
+  "label": "Small, thick bill",
+  "hint": "Finches, sparrows, buntings",
+  "fits": [
+   "Fringillidae",
+   "Passeridae",
+   "Emberizidae",
+   "Passerellidae",
+   "Calcariidae"
+  ],
+  "mistaken": [
+   "Prunellidae",
+   "Alaudidae",
+   "Paridae"
+  ],
+  "credit": "Laitche",
+  "licence": "https://creativecommons.org/publicdomain/mark/1.0/"
+ },
+ {
+  "group": "Birds",
+  "heading": "",
+  "key": "kingfisher",
+  "label": "Unlike any of these",
+  "hint": "Kingfisher, hoopoe, cuckoo, shrike",
+  "fits": [
+   "Alcedinidae",
+   "Upupidae",
+   "Meropidae",
+   "Coraciidae",
+   "Cuculidae",
+   "Caprimulgidae",
+   "Laniidae",
+   "Bombycillidae",
+   "Psittacidae"
+  ],
+  "mistaken": [],
+  "credit": "David Martín-Gálvez",
+  "licence": "https://creativecommons.org/publicdomain/mark/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Butterflies and moths",
+  "key": "butterfly",
+  "label": "Butterfly",
+  "hint": "Flies by day",
+  "fits": [
+   "Nymphalidae",
+   "Pieridae",
+   "Lycaenidae",
+   "Papilionidae",
+   "Riodinidae"
+  ],
+  "mistaken": [
+   "Hesperiidae",
+   "Geometridae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Butterflies and moths",
+  "key": "skipper",
+  "label": "Skipper",
+  "hint": "Small, darting, thick body",
+  "fits": [
+   "Hesperiidae"
+  ],
+  "mistaken": [
+   "Lycaenidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Butterflies and moths",
+  "key": "burnet",
+  "label": "Burnet or clearwing",
+  "hint": "By day, red and black, or like a wasp",
+  "fits": [
+   "Zygaenidae",
+   "Sesiidae"
+  ],
+  "mistaken": [
+   "Erebidae"
+  ],
+  "credit": "Dr. F. Nemos",
+  "licence": "https://creativecommons.org/publicdomain/mark/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Butterflies and moths",
+  "key": "hawkmoth",
+  "label": "Hawk-moth",
+  "hint": "Large, pointed wings",
+  "fits": [
+   "Sphingidae",
+   "Saturniidae"
+  ],
+  "mistaken": [
+   "Notodontidae"
+  ],
+  "credit": "M Hutchinson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Butterflies and moths",
+  "key": "stoutmoth",
+  "label": "Stout moth",
+  "hint": "Thick body, wings like a roof",
+  "fits": [
+   "Noctuidae",
+   "Erebidae",
+   "Notodontidae",
+   "Lasiocampidae",
+   "Hepialidae",
+   "Cossidae",
+   "Endromidae",
+   "Brahmaeidae",
+   "Limacodidae"
+  ],
+  "mistaken": [
+   "Nolidae",
+   "Drepanidae",
+   "Geometridae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Butterflies and moths",
+  "key": "flatmoth",
+  "label": "Flat moth",
+  "hint": "Thin body, wings spread flat",
+  "fits": [
+   "Geometridae",
+   "Drepanidae"
+  ],
+  "mistaken": [
+   "Crambidae",
+   "Erebidae"
+  ],
+  "credit": "Gareth Monger",
+  "licence": "https://creativecommons.org/licenses/by/3.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Butterflies and moths",
+  "key": "tinymoth",
+  "label": "Tiny moth",
+  "hint": "Narrow, under 15 mm or so",
+  "fits": [
+   "Tortricidae",
+   "Crambidae",
+   "Pyralidae",
+   "Gelechiidae",
+   "Gracillariidae",
+   "Nepticulidae",
+   "Yponomeutidae",
+   "Plutellidae",
+   "Oecophoridae",
+   "Depressariidae",
+   "Adelidae",
+   "Alucitidae",
+   "Peleopodidae",
+   "Psychidae",
+   "Ethmiidae",
+   "Lypusidae",
+   "Tineidae",
+   "Ypsolophidae",
+   "Choreutidae",
+   "Argyresthiidae",
+   "Momphidae",
+   "Elachistidae",
+   "Coleophoridae",
+   "Incurvariidae",
+   "Glyphipterigidae",
+   "Lyonetiidae",
+   "Tischeriidae",
+   "Stathmopodidae",
+   "Cosmopterigidae",
+   "Micropterigidae",
+   "Praydidae",
+   "Epermeniidae",
+   "Eriocraniidae",
+   "Bucculatricidae",
+   "Batrachedridae",
+   "Schreckensteiniidae",
+   "Autostichidae",
+   "Opostegidae",
+   "Scythrididae",
+   "Bedelliidae",
+   "Blastobasidae",
+   "Roeslerstammiidae",
+   "Pterophoridae",
+   "Nolidae"
+  ],
+  "mistaken": [
+   "Noctuidae",
+   "Geometridae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Beetles",
+  "key": "ladybird",
+  "label": "Ladybird",
+  "hint": "Round and domed",
+  "fits": [
+   "Coccinellidae"
+  ],
+  "mistaken": [
+   "Chrysomelidae",
+   "Endomychidae"
+  ],
+  "credit": "Amy Beauvois",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Beetles",
+  "key": "ground",
+  "label": "Ground beetle",
+  "hint": "Long legs, runs fast",
+  "fits": [
+   "Carabidae",
+   "Tenebrionidae",
+   "Melandryidae",
+   "Pythidae",
+   "Salpingidae"
+  ],
+  "mistaken": [
+   "Staphylinidae",
+   "Trogidae"
+  ],
+  "credit": "Edmund Reitter",
+  "licence": "https://creativecommons.org/publicdomain/mark/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Beetles",
+  "key": "longhorn",
+  "label": "Long antennae",
+  "hint": "As long as the body, or nearly",
+  "fits": [
+   "Cerambycidae"
+  ],
+  "mistaken": [
+   "Oedemeridae",
+   "Cantharidae"
+  ],
+  "credit": "Wouter Koch",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Beetles",
+  "key": "soldier",
+  "label": "Long and soft",
+  "hint": "On flowers",
+  "fits": [
+   "Cantharidae",
+   "Lampyridae",
+   "Oedemeridae",
+   "Pyrochroidae",
+   "Lycidae",
+   "Malachiidae",
+   "Melyridae",
+   "Dasytidae",
+   "Cleridae",
+   "Meloidae",
+   "Drilidae",
+   "Lymexylidae",
+   "Ripiphoridae",
+   "Dascillidae",
+   "Megalopodidae"
+  ],
+  "mistaken": [
+   "Cerambycidae",
+   "Elateridae"
+  ],
+  "credit": "Birgit Lang",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Beetles",
+  "key": "click",
+  "label": "Bullet-shaped",
+  "hint": "May click and jump",
+  "fits": [
+   "Elateridae",
+   "Buprestidae",
+   "Eucnemidae"
+  ],
+  "mistaken": [
+   "Cantharidae",
+   "Melandryidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/mark/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Beetles",
+  "key": "chafer",
+  "label": "Chafer or dung beetle",
+  "hint": "Heavy, rounded, digs or bumbles",
+  "fits": [
+   "Scarabaeidae",
+   "Geotrupidae",
+   "Trogidae"
+  ],
+  "mistaken": [
+   "Hydrophilidae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Beetles",
+  "key": "stag",
+  "label": "Big jaws",
+  "hint": "Large",
+  "fits": [
+   "Lucanidae",
+   "Prostomidae"
+  ],
+  "mistaken": [
+   "Carabidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Beetles",
+  "key": "weevil",
+  "label": "Weevil",
+  "hint": "A snout",
+  "fits": [
+   "Curculionidae",
+   "Apionidae",
+   "Brentidae",
+   "Attelabidae",
+   "Rhynchitidae",
+   "Brachyceridae",
+   "Dryophthoridae",
+   "Anthribidae"
+  ],
+  "mistaken": [],
+  "credit": "Emil Hochdanz",
+  "licence": "https://creativecommons.org/publicdomain/mark/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Beetles",
+  "key": "leaf",
+  "label": "Small and shiny",
+  "hint": "On leaves, often metallic",
+  "fits": [
+   "Chrysomelidae",
+   "Dermestidae",
+   "Latridiidae",
+   "Nitidulidae",
+   "Histeridae",
+   "Phalacridae",
+   "Silvanidae",
+   "Scirtidae",
+   "Ciidae",
+   "Endomychidae",
+   "Anobiidae",
+   "Ptinidae",
+   "Byrrhidae",
+   "Monotomidae",
+   "Tetratomidae",
+   "Cerylonidae",
+   "Kateretidae",
+   "Leiodidae",
+   "Erotylidae",
+   "Cryptophagidae",
+   "Throscidae",
+   "Corylophidae",
+   "Mycetophagidae",
+   "Zopheridae",
+   "Mycetaeidae",
+   "Sphindidae",
+   "Trogossitidae",
+   "Byturidae",
+   "Anthicidae",
+   "Scraptiidae",
+   "Mordellidae",
+   "Phloiophilidae",
+   "Nosodendridae",
+   "Heteroceridae",
+   "Dryopidae"
+  ],
+  "mistaken": [
+   "Coccinellidae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Beetles",
+  "key": "rove",
+  "label": "Rove beetle",
+  "hint": "Short wing cases, long tail end",
+  "fits": [
+   "Staphylinidae"
+  ],
+  "mistaken": [
+   "Forficulidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Beetles",
+  "key": "water",
+  "label": "Water beetle",
+  "hint": "Swims or dives",
+  "fits": [
+   "Dytiscidae",
+   "Hydrophilidae",
+   "Haliplidae",
+   "Noteridae",
+   "Gyrinidae",
+   "Hygrobiidae",
+   "Helophoridae",
+   "Hydraenidae",
+   "Elmidae"
+  ],
+  "mistaken": [],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bees, wasps and ants",
+  "key": "bumblebee",
+  "label": "Bumblebee",
+  "hint": "Round and furry",
+  "fits": [
+   "Bombus"
+  ],
+  "mistaken": [
+   "Volucella",
+   "Bombyliidae",
+   "Anthophora"
+  ],
+  "credit": "Ferran Sayol",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bees, wasps and ants",
+  "key": "bee",
+  "label": "Other bee",
+  "hint": "Slim to medium, some fur",
+  "fits": [
+   "Apidae",
+   "Andrenidae",
+   "Halictidae",
+   "Megachilidae",
+   "Colletidae",
+   "Melittidae"
+  ],
+  "mistaken": [
+   "Syrphidae"
+  ],
+  "credit": "Kamil S. Jaron",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bees, wasps and ants",
+  "key": "wasp",
+  "label": "Wasp",
+  "hint": "Narrow waist, black and yellow",
+  "fits": [
+   "Vespidae",
+   "Eumenidae",
+   "Crabronidae",
+   "Sphecidae",
+   "Pompilidae",
+   "Tiphiidae",
+   "Sapygidae",
+   "Mutillidae",
+   "Chrysididae"
+  ],
+  "mistaken": [
+   "Syrphidae",
+   "Sesiidae",
+   "Conopidae",
+   "Nomada",
+   "Siricidae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bees, wasps and ants",
+  "key": "ichneumon",
+  "label": "Very thin wasp",
+  "hint": "Long antennae, maybe a long tail",
+  "fits": [
+   "Ichneumonidae",
+   "Braconidae",
+   "Evaniidae",
+   "Ibaliidae",
+   "Chalcididae",
+   "Pteromalidae",
+   "Diapriidae",
+   "Dryinidae",
+   "Megaspilidae",
+   "Encyrtidae"
+  ],
+  "mistaken": [
+   "Tenthredinidae"
+  ],
+  "credit": "Melissa Broussard",
+  "licence": "https://creativecommons.org/licenses/by/3.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bees, wasps and ants",
+  "key": "sawfly",
+  "label": "Sawfly",
+  "hint": "Wasp-like with no waist",
+  "fits": [
+   "Tenthredinidae",
+   "Argidae",
+   "Cimbicidae",
+   "Diprionidae",
+   "Pamphiliidae",
+   "Siricidae",
+   "Xiphydriidae",
+   "Cephidae",
+   "Xyelidae"
+  ],
+  "mistaken": [
+   "Ichneumonidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/mark/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bees, wasps and ants",
+  "key": "ant",
+  "label": "Ant",
+  "hint": "",
+  "fits": [
+   "Formicidae"
+  ],
+  "mistaken": [
+   "Mutillidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bees, wasps and ants",
+  "key": "gall",
+  "label": "A gall on a leaf",
+  "hint": "The growth, not the insect in it",
+  "fits": [
+   "Cynipidae"
+  ],
+  "mistaken": [
+   "Cecidomyiidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Flies",
+  "key": "hoverfly",
+  "label": "Hoverfly",
+  "hint": "Hovers, often striped",
+  "fits": [
+   "Syrphidae"
+  ],
+  "mistaken": [
+   "Vespidae",
+   "Stratiomyidae"
+  ],
+  "credit": "Kamil S. Jaron",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Flies",
+  "key": "housefly",
+  "label": "Like a house fly",
+  "hint": "Bristly, grey, green or blue",
+  "fits": [
+   "Muscidae",
+   "Calliphoridae",
+   "Tachinidae",
+   "Sarcophagidae",
+   "Anthomyiidae",
+   "Scathophagidae",
+   "Polleniidae",
+   "Fanniidae",
+   "Oestridae"
+  ],
+  "mistaken": [
+   "Syrphidae"
+  ],
+  "credit": "Kamil S. Jaron",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Flies",
+  "key": "horsefly",
+  "label": "Horse fly or soldier fly",
+  "hint": "Broad and flat, big eyes",
+  "fits": [
+   "Tabanidae",
+   "Stratiomyidae",
+   "Xylomyidae",
+   "Hippoboscidae",
+   "Athericidae",
+   "Acroceridae"
+  ],
+  "mistaken": [
+   "Syrphidae"
+  ],
+  "credit": "Caleb M. Gordon",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Flies",
+  "key": "robber",
+  "label": "Robber or snipe fly",
+  "hint": "Long body, sits and waits",
+  "fits": [
+   "Conopidae",
+   "Asilidae",
+   "Rhagionidae",
+   "Therevidae",
+   "Empididae",
+   "Xylophagidae"
+  ],
+  "mistaken": [
+   "Dolichopodidae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Flies",
+  "key": "beefly",
+  "label": "Bee fly",
+  "hint": "Furry, hovers, long tongue",
+  "fits": [
+   "Bombyliidae"
+  ],
+  "mistaken": [
+   "Bombus"
+  ],
+  "credit": "Kamil S. Jaron",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Flies",
+  "key": "cranefly",
+  "label": "Crane fly",
+  "hint": "Very long, dangling legs",
+  "fits": [
+   "Tipulidae",
+   "Limoniidae",
+   "Pediciidae",
+   "Ptychopteridae",
+   "Trichoceridae",
+   "Cylindrotomidae"
+  ],
+  "mistaken": [],
+  "credit": "Michael Day",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Flies",
+  "key": "mosquito",
+  "label": "Mosquito, midge or gnat",
+  "hint": "Thin and weak",
+  "fits": [
+   "Culicidae",
+   "Chironomidae",
+   "Cecidomyiidae",
+   "Sciaridae",
+   "Ceratopogonidae",
+   "Mycetophilidae",
+   "Psychodidae",
+   "Simuliidae",
+   "Anisopodidae",
+   "Bibionidae",
+   "Scatopsidae",
+   "Keroplatidae",
+   "Diadocidiidae",
+   "Ditomyiidae",
+   "Thaumaleidae"
+  ],
+  "mistaken": [
+   "Trichoceridae",
+   "Limoniidae"
+  ],
+  "credit": "Livio Ruzzante, modified by T. Michael Keesey",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Flies",
+  "key": "smallfly",
+  "label": "Tiny fly",
+  "hint": "Under 5 mm or so, some with patterned wings",
+  "fits": [
+   "Drosophilidae",
+   "Sphaeroceridae",
+   "Agromyzidae",
+   "Chloropidae",
+   "Phoridae",
+   "Opomyzidae",
+   "Heleomyzidae",
+   "Ephydridae",
+   "Lauxaniidae",
+   "Psilidae",
+   "Pallopteridae",
+   "Platystomatidae",
+   "Sepsidae",
+   "Anthomyzidae",
+   "Tephritidae",
+   "Ulidiidae",
+   "Sciomyzidae",
+   "Dryomyzidae",
+   "Micropezidae",
+   "Chamaemyiidae",
+   "Asteiidae",
+   "Platypezidae",
+   "Scenopinidae",
+   "Lonchopteridae",
+   "Dolichopodidae",
+   "Heterocheilidae",
+   "Helcomyzidae",
+   "Coelopidae",
+   "Hybotidae",
+   "Empididae"
+  ],
+  "mistaken": [
+   "Anthomyiidae"
+  ],
+  "credit": "Arcadia Science",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bugs",
+  "key": "shield",
+  "label": "Shield bug",
+  "hint": "Flat and shield-shaped",
+  "fits": [
+   "Pentatomidae",
+   "Acanthosomatidae",
+   "Scutelleridae",
+   "Cydnidae",
+   "Thyreocoridae"
+  ],
+  "mistaken": [
+   "Coreidae"
+  ],
+  "credit": "Darrin Schultz",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bugs",
+  "key": "narrowbug",
+  "label": "Narrow bug",
+  "hint": "Longer than wide, crossed wings",
+  "fits": [
+   "Miridae",
+   "Coreidae",
+   "Rhopalidae",
+   "Lygaeidae",
+   "Rhyparochromidae",
+   "Pyrrhocoridae",
+   "Nabidae",
+   "Anthocoridae",
+   "Reduviidae",
+   "Alydidae",
+   "Berytidae",
+   "Aradidae",
+   "Tingidae",
+   "Cymidae",
+   "Blissidae",
+   "Artheneidae",
+   "Geocoridae",
+   "Piesmatidae",
+   "Cimicidae",
+   "Microphysidae",
+   "Saldidae",
+   "Ceratocombidae",
+   "Hebridae"
+  ],
+  "mistaken": [
+   "Pentatomidae"
+  ],
+  "credit": "Dave Angelini",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bugs",
+  "key": "hopper",
+  "label": "Leafhopper",
+  "hint": "Small, jumps, wings like a roof",
+  "fits": [
+   "Cicadellidae",
+   "Aphrophoridae",
+   "Cercopidae",
+   "Delphacidae",
+   "Cixiidae",
+   "Membracidae",
+   "Issidae",
+   "Caliscelidae",
+   "Psyllidae",
+   "Triozidae",
+   "Liviidae"
+  ],
+  "mistaken": [],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bugs",
+  "key": "aphid",
+  "label": "Aphid or barklouse",
+  "hint": "Tiny and soft, often in crowds",
+  "fits": [
+   "Aphididae",
+   "Adelgidae",
+   "Eriococcidae",
+   "Coccidae",
+   "Psocidae",
+   "Caeciliusidae",
+   "Elipsocidae",
+   "Peripsocidae",
+   "Mesopsocidae",
+   "Trogiidae",
+   "Ectopsocidae",
+   "Stenopsocidae",
+   "Psyllipsocidae",
+   "Paracaeciliidae",
+   "Amphipsocidae",
+   "Lachesillidae",
+   "Philotarsidae"
+  ],
+  "mistaken": [
+   "Psyllidae"
+  ],
+  "credit": "Christoph Schomburg",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bugs",
+  "key": "skater",
+  "label": "Pond skater",
+  "hint": "On top of the water",
+  "fits": [
+   "Gerridae",
+   "Veliidae",
+   "Hydrometridae",
+   "Mesoveliidae"
+  ],
+  "mistaken": [],
+  "credit": "Tommaso Cancellario",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Bugs",
+  "key": "boatman",
+  "label": "Water bug",
+  "hint": "Under water",
+  "fits": [
+   "Corixidae",
+   "Notonectidae",
+   "Nepidae",
+   "Naucoridae",
+   "Pleidae",
+   "Micronectidae",
+   "Aphelocheiridae"
+  ],
+  "mistaken": [],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Others",
+  "key": "dragonfly",
+  "label": "Dragonfly",
+  "hint": "Rests with wings out",
+  "fits": [
+   "Libellulidae",
+   "Aeshnidae",
+   "Corduliidae",
+   "Gomphidae",
+   "Cordulegastridae"
+  ],
+  "mistaken": [],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Others",
+  "key": "damselfly",
+  "label": "Damselfly",
+  "hint": "Thin, usually folds its wings",
+  "fits": [
+   "Coenagrionidae",
+   "Calopterygidae",
+   "Lestidae",
+   "Platycnemididae"
+  ],
+  "mistaken": [],
+  "credit": "Mathieu Pélissié",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Others",
+  "key": "grasshopper",
+  "label": "Grasshopper",
+  "hint": "Short antennae, jumps",
+  "fits": [
+   "Acrididae",
+   "Tetrigidae"
+  ],
+  "mistaken": [
+   "Tettigoniidae"
+  ],
+  "credit": "Brockhaus and Efron Encyclopedic Dictionary (1890—1907)",
+  "licence": "https://creativecommons.org/publicdomain/mark/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Others",
+  "key": "cricket",
+  "label": "Bush-cricket or cricket",
+  "hint": "Very long antennae",
+  "fits": [
+   "Tettigoniidae",
+   "Gryllidae",
+   "Rhaphidophoridae",
+   "Gryllotalpidae",
+   "Mantidae"
+  ],
+  "mistaken": [
+   "Acrididae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Others",
+  "key": "earwig",
+  "label": "Earwig",
+  "hint": "Pincers",
+  "fits": [
+   "Forficulidae",
+   "Labiduridae",
+   "Spongiphoridae"
+  ],
+  "mistaken": [
+   "Staphylinidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Others",
+  "key": "cockroach",
+  "label": "Cockroach",
+  "hint": "Flat, long antennae",
+  "fits": [
+   "Ectobiidae",
+   "Blattidae"
+  ],
+  "mistaken": [
+   "Carabidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Others",
+  "key": "silverfish",
+  "label": "Silverfish or bristletail",
+  "hint": "No wings, three tails",
+  "fits": [
+   "Lepismatidae",
+   "Machilidae"
+  ],
+  "mistaken": [],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Others",
+  "key": "lacewing",
+  "label": "Lacewing or alderfly",
+  "hint": "Clear or smoky net-like wings",
+  "fits": [
+   "Chrysopidae",
+   "Hemerobiidae",
+   "Sialidae",
+   "Raphidiidae",
+   "Sisyridae",
+   "Myrmeleontidae",
+   "Osmylidae",
+   "Coniopterygidae"
+  ],
+  "mistaken": [],
+  "credit": "Darren J. Parker",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Others",
+  "key": "scorpionfly",
+  "label": "Scorpionfly",
+  "hint": "Long beak, spotted wings",
+  "fits": [
+   "Panorpidae",
+   "Boreidae"
+  ],
+  "mistaken": [],
+  "credit": "Kamil S. Jaron",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Others",
+  "key": "caddis",
+  "label": "Caddisfly",
+  "hint": "Moth-like, by water, long antennae",
+  "fits": [
+   "Limnephilidae",
+   "Leptoceridae",
+   "Phryganeidae",
+   "Polycentropodidae",
+   "Hydroptilidae",
+   "Goeridae",
+   "Sericostomatidae",
+   "Hydropsychidae",
+   "Molannidae",
+   "Psychomyiidae",
+   "Beraeidae",
+   "Rhyacophilidae",
+   "Ecnomidae",
+   "Lepidostomatidae",
+   "Philopotamidae",
+   "Glossosomatidae",
+   "Brachycentridae"
+  ],
+  "mistaken": [
+   "Tortricidae"
+  ],
+  "credit": "Nathan Jay Baker",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Others",
+  "key": "mayfly",
+  "label": "Mayfly",
+  "hint": "Wings held up, long tails",
+  "fits": [
+   "Caenidae",
+   "Baetidae",
+   "Ephemeridae",
+   "Heptageniidae",
+   "Ephemerellidae",
+   "Leptophlebiidae",
+   "Siphlonuridae"
+  ],
+  "mistaken": [],
+  "credit": "Nathan Jay Baker",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Insects",
+  "heading": "Others",
+  "key": "stonefly",
+  "label": "Stonefly",
+  "hint": "Flat, by streams, two tails",
+  "fits": [
+   "Nemouridae",
+   "Leuctridae",
+   "Perlodidae",
+   "Taeniopterygidae",
+   "Capniidae"
+  ],
+  "mistaken": [],
+  "credit": "Felix Vaux",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "orb",
+  "label": "Orb weaver",
+  "hint": "In a round web, large back end",
+  "fits": [
+   "Araneidae"
+  ],
+  "mistaken": [
+   "Theridiidae",
+   "Tetragnathidae"
+  ],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "longjaw",
+  "label": "Stretched out",
+  "hint": "Long and thin, legs together",
+  "fits": [
+   "Tetragnathidae",
+   "Uloboridae"
+  ],
+  "mistaken": [
+   "Philodromidae"
+  ],
+  "credit": "Caleb M. Gordon",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "comb",
+  "label": "Round back end",
+  "hint": "In a messy web",
+  "fits": [
+   "Theridiidae",
+   "Nesticidae",
+   "Mimetidae",
+   "Theridiosomatidae"
+  ],
+  "mistaken": [
+   "Araneidae",
+   "Linyphiidae"
+  ],
+  "credit": "Amy Beauvois",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "money",
+  "label": "Tiny and dark",
+  "hint": "Under 4 mm, sheet webs",
+  "fits": [
+   "Linyphiidae",
+   "Dictynidae",
+   "Hahniidae",
+   "Oonopidae",
+   "Ochyroceratidae"
+  ],
+  "mistaken": [
+   "Theridiidae"
+  ],
+  "credit": "Matthew Speight",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "wolf",
+  "label": "Runs on the ground",
+  "hint": "Long legs, no web, may carry eggs",
+  "fits": [
+   "Lycosidae",
+   "Pisauridae",
+   "Zoropsidae",
+   "Cybaeidae",
+   "Oxyopidae"
+  ],
+  "mistaken": [
+   "Agelenidae",
+   "Gnaphosidae"
+  ],
+  "credit": "Andy Wilson",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "funnel",
+  "label": "Funnel web or house spider",
+  "hint": "Large, hairy, fast",
+  "fits": [
+   "Agelenidae",
+   "Amaurobiidae",
+   "Segestriidae",
+   "Eresidae",
+   "Atypidae"
+  ],
+  "mistaken": [
+   "Lycosidae"
+  ],
+  "credit": "Gareth Monger",
+  "licence": "https://creativecommons.org/licenses/by/3.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "hunter",
+  "label": "Pale or grey hunter",
+  "hint": "At night, or in rolled leaves",
+  "fits": [
+   "Gnaphosidae",
+   "Clubionidae",
+   "Anyphaenidae",
+   "Miturgidae",
+   "Cheiracanthiidae",
+   "Liocranidae",
+   "Phrurolithidae",
+   "Dysderidae",
+   "Sparassidae",
+   "Scytodidae",
+   "Zodariidae"
+  ],
+  "mistaken": [
+   "Lycosidae"
+  ],
+  "credit": "Lauren Sumner-Rooney",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "jumper",
+  "label": "Jumping spider",
+  "hint": "Small, big eyes, jumps",
+  "fits": [
+   "Salticidae"
+  ],
+  "mistaken": [],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "crab",
+  "label": "Crab spider",
+  "hint": "Long front legs, on flowers",
+  "fits": [
+   "Thomisidae",
+   "Philodromidae"
+  ],
+  "mistaken": [],
+  "credit": "Lauren Sumner-Rooney",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "daddy",
+  "label": "Cellar spider",
+  "hint": "Very long legs, indoors",
+  "fits": [
+   "Pholcidae"
+  ],
+  "mistaken": [
+   "Phalangiidae"
+  ],
+  "credit": "Sean McCann",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "harvest",
+  "label": "Harvestman",
+  "hint": "One round body, thread legs",
+  "fits": [
+   "Phalangiidae",
+   "Sclerosomatidae",
+   "Nemastomatidae",
+   "Trogulidae"
+  ],
+  "mistaken": [
+   "Pholcidae"
+  ],
+  "credit": "Shyamal",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "pseudo",
+  "label": "Tiny with pincers",
+  "hint": "",
+  "fits": [
+   "Neobisiidae",
+   "Chernetidae",
+   "Cheliferidae"
+  ],
+  "mistaken": [],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ {
+  "group": "Arachnids",
+  "heading": "",
+  "key": "mite",
+  "label": "Tick or mite",
+  "hint": "Or a gall on a leaf",
+  "fits": [
+   "Ixodidae",
+   "Eriophyidae",
+   "Trombidiidae",
+   "Tetranychidae",
+   "Proctophyllodidae",
+   "Analgidae",
+   "Tarsonemidae",
+   "Pteronyssidae",
+   "Phytoptidae",
+   "Psoroptoididae",
+   "Xolalgidae",
+   "Falculiferidae",
+   "Trouessartiidae",
+   "Freyanidae",
+   "Gabuciniidae",
+   "Avenzoariidae",
+   "Alloptidae"
+  ],
+  "mistaken": [],
+  "credit": "PhyloPic",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/"
+ }
+]

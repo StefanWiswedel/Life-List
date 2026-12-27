@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,19 +45,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,8 +84,6 @@ fun HomeScreen(
     book: Book,
     records: List<Record>,
     waiting: Int,
-    open: Set<String>,
-    onOpen: (String) -> Unit,
     go: (Place) -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -184,40 +178,12 @@ fun HomeScreen(
             for (group in book.tree.order) {
                 val branch = book.tree.branch(group)
                 if (branch.total == 0) continue
-                val sections = book.tree.sections(group)
-                val isOpen = group in open
                 item(key = group) {
                     Drawer(
                         label = group,
                         line = "${thousands(book.tree.found(branch, seen))} of ${thousands(branch.total)} found",
                         face = faces[group],
-                        open = isOpen.takeIf { sections.isNotEmpty() },
-                    ) { if (sections.isEmpty()) go(Place.Branch(group)) else onOpen(group) }
-                }
-                if (isOpen) items(sections, key = { "$group/${it.section!!.key}" }) { inside ->
-                    val tint = Look.group(group).copy(alpha = 0.09f).compositeOver(Color.White)
-                    Column(Modifier.background(tint)) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable(role = Role.Button) { go(Place.Branch(group, inside.section!!.key)) }
-                                .heightIn(min = 60.dp)
-                                .padding(start = 16.dp, top = 6.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(inside.section!!.label, fontWeight = FontWeight.SemiBold)
-                                inside.section!!.latin.takeIf { it.isNotEmpty() }?.let { Quiet(it) }
-                            }
-                            Text(
-                                "${book.tree.found(inside, seen)} of ${thousands(inside.total)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            )
-                            Onwards()
-                        }
-                        HorizontalDivider(color = Look.group(group).copy(alpha = 0.22f).compositeOver(Color.White))
-                    }
+                    ) { go(Place.Branch(group)) }
                 }
             }
         }
@@ -258,13 +224,12 @@ private object Slant : Shape {
 }
 
 @Composable
-fun Drawer(label: String, line: String?, face: Int?, open: Boolean?, onClick: () -> Unit) {
+fun Drawer(label: String, line: String?, face: Int?, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .background(Look.group(label))
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { open?.let { stateDescription = if (it) "Open" else "Closed" } }
             .heightIn(min = 70.dp)
             .padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -274,9 +239,7 @@ fun Drawer(label: String, line: String?, face: Int?, open: Boolean?, onClick: ()
             line?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White) }
         }
         Icon(
-            if (open == null) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Filled.KeyboardArrowDown,
-            contentDescription = null, tint = Color.White,
-            modifier = Modifier.rotate(if (open == true) 180f else 0f),
+            Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White,
         )
         Spacer(Modifier.width(12.dp))
         val picture = rememberPicture(face, 330)
@@ -319,7 +282,10 @@ fun BranchScreen(
     val branch = remember(book, place) { book.tree.branch(place.group, place.section) }
     val seen = remember(records, book) { book.seen(records) }
     val yours = remember(records) { yourPhotos(records) }
-    var tab by rememberSaveable { mutableStateOf("Families") }
+    // Insects and plants are too many families to start with, so those begin a step higher up.
+    val sections = remember(book, place) { if (place.section == null) book.tree.sections(place.group) else emptyList() }
+    val first = if (sections.isEmpty()) "Families" else "Groups"
+    var tab by rememberSaveable { mutableStateOf(first) }
     var filter by rememberSaveable { mutableStateOf("") }
     var many by rememberSaveable { mutableStateOf(PAGE) }
     val typed = remember(filter) { Finder.fold(filter) }
@@ -328,7 +294,7 @@ fun BranchScreen(
         branch.families.filter { f -> matches(book, f.taxonId, typed) }
     }
     val species = remember(branch, tab, seen, typed) {
-        if (tab == "Families") emptyList()
+        if (tab == first) emptyList()
         else book.tree.species(branch).filter {
             (it.taxonId in seen) == (tab == "Found") && matches(book, it.taxonId, typed)
         }
@@ -340,14 +306,28 @@ fun BranchScreen(
             title = AnnotatedString(branch.section?.label ?: place.group),
             line = AnnotatedString("${book.tree.found(branch, seen)} of ${thousands(branch.total)} found"),
             onBack = onBack,
-            crumbs = listOfNotNull("All life" to onHome, (place.group to onHome).takeIf { branch.section != null }),
+            crumbs = listOfNotNull("All life" to onHome, (place.group to { go(Place.Branch(place.group)) }).takeIf { branch.section != null }),
         )
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 40.dp)) {
             item(key = "tabs") {
                 Choose(
-                    listOf("Families", "Found", "Missing"), tab, { tab = it; many = PAGE },
+                    listOf(first, "Found", "Missing"), tab, { tab = it; many = PAGE },
                     Modifier.padding(16.dp, 12.dp),
                 )
+            }
+            if (branch.section == null && tab == first) item(key = "help") { Unknown(place.group, go) }
+            if (tab == "Groups") {
+                items(sections, key = { it.section!!.key }) { inside ->
+                    val section = inside.section!!
+                    val found = book.tree.found(inside, seen)
+                    Line(
+                        title = AnnotatedString(section.label),
+                        second = AnnotatedString(section.latin).takeIf { section.latin.isNotEmpty() },
+                        start = { Thumb(null, faceOf(remember(inside) { book.tree.species(inside) }), 56.dp) },
+                        end = { Tally(found, inside.total); Onwards() },
+                    ) { go(Place.Branch(place.group, section.key)) }
+                }
+                return@LazyColumn
             }
             if (branch.families.size > 20) item(key = "filter") {
                 SearchBox(filter, { filter = it }, "Find in here", Modifier.padding(horizontal = 16.dp))
@@ -365,13 +345,7 @@ fun BranchScreen(
                         second = AnnotatedString(family.scientificName).takeIf { common != null },
                         start = { Thumb(null, faceOf(all), 56.dp) },
                         end = {
-                            Text(
-                                "$found of ${all.size}",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = if (found > 0) FontWeight.Bold else FontWeight.Normal,
-                                color = if (found > 0) Look.Ink else Look.Soft,
-                                modifier = Modifier.padding(end = 6.dp),
-                            )
+                            Tally(found, all.size)
                             Onwards()
                         },
                     ) { go(Place.Family(family.taxonId)) }
@@ -400,6 +374,22 @@ fun BranchScreen(
         }
     }
 }
+
+@Composable
+private fun Tally(found: Int, all: Int) = Text(
+    "$found of ${thousands(all)}",
+    style = MaterialTheme.typography.bodySmall,
+    fontWeight = if (found > 0) FontWeight.Bold else FontWeight.Normal,
+    color = if (found > 0) Look.Ink else Look.Soft,
+    modifier = Modifier.padding(end = 6.dp),
+)
+
+/** The way in for somebody who has seen one and has no photograph and no name. */
+@Composable
+private fun Unknown(group: String, go: (Place) -> Unit) = Press(
+    "Saw one and don't know which?", { go(Place.Lookalikes(Why.Add, group = group)) },
+    Modifier.fillMaxWidth().padding(16.dp, 12.dp),
+)
 
 /** The species that stands for a family: the commonest one there is a picture of. */
 @Composable

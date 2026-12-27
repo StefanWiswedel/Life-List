@@ -141,9 +141,9 @@ class WholeAppTest {
         waitFor("Your sightings")
         shot("species-logged")
         back(); waitFor("1 of 37 found")
-        back(); waitFor("1 of 1,441 found")
+        back(); waitFor("1 of 1,443 found")
+        back(); waitFor("Coleoptera")
         back(); waitFor("1 species found")
-        assertTrue("the drawer is still open", there("Coleoptera"))
     }
 
     // -- adding --------------------------------------------------------------------------
@@ -160,7 +160,7 @@ class WholeAppTest {
     @Test fun `a buzzard has a name, and goes with the birds`() {
         addByName("Buteo buteo", "Buteo buteo")
         waitFor("Common Buzzard")
-        waitFor("1 of 495 found")
+        waitFor("1 of 496 found")
     }
 
     /** A click beetle with no common name, that neither model has heard of. */
@@ -181,10 +181,62 @@ class WholeAppTest {
         waitFor("What kind of thing was it?")
         shot("lookalikes-groups")
         tap("Birds")
+        waitFor("Which shape is it like?")
+        tap("Not sure, skip")
+        waitFor("About how big?")
+        tap("Not sure, skip")
         waitFor("Keep it as birds")
         tap("Keep it as birds")
         app.waitUntil(5_000) { list().size == 1 }
         assertEquals("warbler" to 212, list().single().let { it.notes to it.taxonId })
+    }
+
+    @Test fun `a bird that got away, worked out from its shape and size`() {
+        app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Birds"))
+        tap("Birds")
+        waitFor("Saw one and don't know which?")
+        shot("birds")
+        tap("Saw one and don't know")
+        waitFor("Which shape is it like?")
+        app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Small and round, acrobatic"))
+        tap("Small and round, acrobatic")
+        shot("shapes-birds")
+        tap("Next")
+        waitFor("Smaller than a sparrow")
+        shot("sizes-birds")
+        tap("Smaller than a sparrow")
+        waitFor("Long-tailed Tit")
+        shot("photos-birds")
+        // Back is the last question, with its answer still there, and not the way out.
+        back(); waitFor("About how big?")
+        back(); waitFor("Which shape is it like?")
+        tap("Next"); tap("Smaller than a sparrow")
+        waitFor("Long-tailed Tit")
+        tap("Keep it as")
+        app.waitUntil(5_000) { list().size == 1 }
+        assertEquals("Shape like tit, size about smaller than a sparrow", list().single().notes)
+        shot("photos-kept")
+    }
+
+    @Test fun `an insect that got away can be kept as what it certainly was`() {
+        tap("Name")
+        waitFor("What did you see?")
+        tap("Help me work it out")
+        waitFor("What kind of thing was it?")
+        tap("Insects")
+        waitFor("Which shape is it like?")
+        shot("shapes-insects")
+        app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Hovers, often striped"))
+        tap("Hovers, often striped")
+        tap("Next")
+        waitFor("The bars are drawn at real size")
+        shot("sizes-insects")
+        tap("12 mm")
+        waitFor("Keep it as")
+        shot("photos-insects")
+        tap("Keep it as")
+        app.waitUntil(5_000) { list().size == 1 }
+        assertEquals(6920, list().single().taxonId)
     }
 
     // -- a photograph, and no model ------------------------------------------------------

@@ -22,7 +22,7 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from ..checklist import Species, document, families, family_key, wanted
+from ..checklist import VOUCHED, Species, document, families, family_key, wanted
 from ..gbif import GbifClient, parse_backbone_record, pick_vernacular
 from ..register import Register
 from ._common import LOG, cache_path, setup_logging, shared_model, write_json
@@ -174,7 +174,7 @@ def vouched_for(kept: list[dict], args, client: GbifClient) -> list[dict]:
     out = []
     for row in kept:
         names = rows.get(row["key"], {}).get("synonyms", ())
-        if register.vouches(row["scientific_name"], names):
+        if row["key"] in VOUCHED or register.vouches(row["scientific_name"], names):
             out.append(row)
     LOG.info(
         "%d of %d species are in Denmark's national register; %d are not",

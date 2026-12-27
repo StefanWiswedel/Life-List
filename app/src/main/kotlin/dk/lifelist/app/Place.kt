@@ -32,8 +32,8 @@ sealed interface Place {
     data class Species(val taxonId: Int) : Place
     data class Find(val why: Why) : Place
 
-    /** Pictures of one kind of thing, for somebody with no name to type. */
-    data class Lookalikes(val why: Why, val note: String = "") : Place
+    /** Shape, size and time of year, for somebody with no name to type. */
+    data class Lookalikes(val why: Why, val note: String = "", val group: String? = null) : Place
     data object Mine : Place
     data object Drafts : Place
 

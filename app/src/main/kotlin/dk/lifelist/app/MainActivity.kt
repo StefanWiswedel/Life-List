@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.widget.Toast
@@ -101,6 +102,9 @@ class MainActivity : ComponentActivity() {
         // Edge-to-edge is the default from targetSdk 35 whether asked for or not, so the
         // choice is only whether the app respects the insets or draws under the buttons.
         enableEdgeToEdge()
+        // Every page colours the strip under the phone's own buttons itself. Left on, Android
+        // lays a grey-brown film over it, which on a black bar reads as a fault.
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         setContent { LifeListTheme { App() } }
     }
@@ -222,7 +226,6 @@ fun App() {
 
     var stack by remember { mutableStateOf(listOf(Entry(Place.Home, 0))) }
     var nextKey by remember { mutableIntStateOf(1) }
-    var openDrawers by remember { mutableStateOf(emptySet<String>()) }
     val pages = rememberSaveableStateHolder()
     val here = stack.last().place
 
@@ -277,6 +280,7 @@ fun App() {
                 checklist = list,
                 names = better,
                 hears = audio?.let { a -> a.nodes.values.filter { it.leafIndex != null }.map { it.taxonId }.toSet() }.orEmpty(),
+                clues = loadClues(context),
             )
         }
     }
@@ -980,8 +984,7 @@ fun App() {
                 pages.SaveableStateProvider(entry.key) {
                     when (val place = entry.place) {
                         Place.Home -> HomeScreen(
-                            it, records, waiting = drafts.size, open = openDrawers,
-                            onOpen = { group -> openDrawers = if (group in openDrawers) openDrawers - group else openDrawers + group },
+                            it, records, waiting = drafts.size,
                             go = { to -> if (to == Place.Capture()) letGo(); go(to) },
                             onSettings = { settings = true },
                         )
@@ -1029,13 +1032,20 @@ fun App() {
                         }
 
                         is Place.Lookalikes -> LookalikesScreen(
-                            it, place.note,
+                            it, place.note, place.group,
+                            month = monthOf(
+                                when (val why = place.why) {
+                                    is Why.Rename -> store.find(why.id)?.observedAt
+                                    Why.Photo -> Sighting.of(shots.map { s -> s.evidence }, System.currentTimeMillis()).observedAt
+                                    else -> null
+                                } ?: System.currentTimeMillis()
+                            ),
                             onKeep = { id, note ->
                                 leaveNaming()
                                 when (val why = place.why) {
                                     Why.Photo -> { finishThinking(); keepInHand(id, byYou = true, note = note) }
                                     is Why.Heard -> log(id, note, why.clip)
-                                    is Why.Rename -> rename(why.id, id)
+                                    is Why.Rename -> rename(why.id, id, note)
                                     else -> log(id, note)
                                 }
                             },

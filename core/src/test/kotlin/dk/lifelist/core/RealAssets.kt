@@ -80,4 +80,24 @@ internal object RealAssets {
 
     val finder by lazy { Finder(everything, checklist, names) }
     val tree by lazy { Tree(checklist) }
+
+    val clues: Clues by lazy {
+        val file = json("clues.json").jsonObject
+        fun sizes(key: String) = file.getValue(key).jsonObject.entries
+            .associate { (id, v) -> id.toInt() to v.jsonPrimitive.content.toFloat() }
+        fun JsonElement.words() = jsonArray.map { it.jsonPrimitive.content }.toSet()
+        Clues(
+            outlines = json("outlines.json").jsonArray.map {
+                val o = it.jsonObject
+                Outline(
+                    o["key"].text()!!, o["group"].text()!!, o["heading"].text()!!, o["label"].text()!!,
+                    o["hint"].text()!!, o.getValue("fits").words(), o.getValue("mistaken").words(),
+                )
+            },
+            months = file.getValue("months").jsonObject.entries.associate { (id, v) ->
+                id.toInt() to v.jsonArray.map { it.jsonPrimitive.int }.toIntArray()
+            },
+            millimetres = sizes("mm"), grams = sizes("grams"),
+        )
+    }
 }

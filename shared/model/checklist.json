@@ -4672,8 +4672,8 @@
         1470,
         4238
       ],
-      "species": 12,
-      "model": 0
+      "species": 13,
+      "model": 1
     },
     "4239": {
       "name": "Curculionidae",
@@ -9675,8 +9675,8 @@
         421,
         6725
       ],
-      "species": 5,
-      "model": 3
+      "species": 6,
+      "model": 4
     },
     "6727": {
       "name": "Bufonidae",
@@ -10179,8 +10179,8 @@
         797,
         6950
       ],
-      "species": 284,
-      "model": 146
+      "species": 286,
+      "model": 148
     },
     "6953": {
       "name": "Hesperiidae",
@@ -10503,8 +10503,8 @@
         797,
         7015
       ],
-      "species": 336,
-      "model": 164
+      "species": 338,
+      "model": 166
     },
     "7016": {
       "name": "Notodontidae",
@@ -10529,8 +10529,8 @@
         797,
         7017
       ],
-      "species": 39,
-      "model": 28
+      "species": 40,
+      "model": 29
     },
     "7034": {
       "name": "Goniodorididae",
@@ -11906,8 +11906,8 @@
         1470,
         7780
       ],
-      "species": 128,
-      "model": 38
+      "species": 129,
+      "model": 39
     },
     "7782": {
       "name": "Coccinellidae",
@@ -16965,8 +16965,8 @@
         797,
         9689
       ],
-      "species": 15,
-      "model": 8
+      "species": 16,
+      "model": 9
     },
     "9693": {
       "name": "Lepadidae",
@@ -18758,8 +18758,8 @@
         797,
         4532185
       ],
-      "species": 74,
-      "model": 42
+      "species": 75,
+      "model": 43
     },
     "4547356": {
       "name": "Gabuciniidae",
@@ -20584,6 +20584,32 @@
       ],
       "species": 1,
       "model": 0
+    },
+    "2878": {
+      "name": "Aegithalidae",
+      "vernacular_en": "Bushtits",
+      "lineage": [
+        1,
+        44,
+        212,
+        729,
+        2878
+      ],
+      "species": 1,
+      "model": 1
+    },
+    "2408": {
+      "name": "Elaeagnaceae",
+      "vernacular_en": "Oleaster Family",
+      "lineage": [
+        6,
+        7707728,
+        220,
+        691,
+        2408
+      ],
+      "species": 1,
+      "model": 1
     }
   },
   "species": {
@@ -122373,6 +122399,90 @@
       "family": 7581,
       "records": 17,
       "model": false
+    },
+    "2495000": {
+      "name": "Aegithalos caudatus",
+      "vernacular_en": "Long-tailed Tit",
+      "family": 2878,
+      "records": 119246,
+      "model": true
+    },
+    "4535632": {
+      "name": "Lasiommata megera",
+      "vernacular_en": "Wall Brown",
+      "family": 7017,
+      "records": 10449,
+      "model": true
+    },
+    "4532297": {
+      "name": "Dicallomera fascelina",
+      "vernacular_en": "Dark Tussock",
+      "family": 4532185,
+      "records": 651,
+      "model": true
+    },
+    "1973467": {
+      "name": "Petrophora chlorosata",
+      "vernacular_en": "Brown Silver-line",
+      "family": 6950,
+      "records": 470,
+      "model": true
+    },
+    "4528694": {
+      "name": "Crassa unitella",
+      "vernacular_en": "Golden-brown Tubic",
+      "family": 9689,
+      "records": 163,
+      "model": true
+    },
+    "4463337": {
+      "name": "Betulapion simile",
+      "vernacular_en": "Birch Catkin Weevil",
+      "family": 4238,
+      "records": 91,
+      "model": true
+    },
+    "1047396": {
+      "name": "Chrysolina staphylaea",
+      "vernacular_en": "Leaf beetle",
+      "family": 7780,
+      "records": 32,
+      "model": true
+    },
+    "3039285": {
+      "name": "Hippophae rhamnoides",
+      "vernacular_en": "sallowthorn",
+      "family": 2408,
+      "records": 10036,
+      "model": true
+    },
+    "1799135": {
+      "name": "Orthosia incerta",
+      "vernacular_en": "Clouded Drab",
+      "family": 7015,
+      "records": 3566,
+      "model": true
+    },
+    "3992189": {
+      "name": "Spinulum annotinum",
+      "vernacular_en": "Stiff Clubmoss",
+      "family": 6725,
+      "records": 1975,
+      "model": true
+    },
+    "1957570": {
+      "name": "Peribatodes secundaria",
+      "vernacular_en": "Feathered Beauty",
+      "family": 6950,
+      "records": 1060,
+      "model": true
+    },
+    "4533202": {
+      "name": "Apterogenum ypsillon",
+      "vernacular_en": "Dingy Shears",
+      "family": 7015,
+      "records": 22,
+      "model": true
     }
   }
 }

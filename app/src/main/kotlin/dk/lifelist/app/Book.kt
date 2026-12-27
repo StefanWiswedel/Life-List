@@ -6,9 +6,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import dk.lifelist.core.Checklist
+import dk.lifelist.core.Clues
 import dk.lifelist.core.Finder
 import dk.lifelist.core.LifeList
 import dk.lifelist.core.OtherNames
+import dk.lifelist.core.Outline
 import dk.lifelist.core.Presentation
 import dk.lifelist.core.ROOT_ID
 import dk.lifelist.core.Record
@@ -32,6 +34,7 @@ class Book(
     val names: OtherNames = OtherNames(),
     /** What the microphone can name. */
     private val hears: Set<Int> = emptySet(),
+    val clues: Clues = Clues(),
 ) {
     val tree = Tree(checklist)
 
@@ -74,6 +77,22 @@ class Book(
 
     fun canHear(taxonId: Int) = taxonId in hears
 
+    /**
+     * The narrowest thing with a name that holds every family some shapes stand for: "Hoverflies"
+     * for one shape, "Bees, wasps and ants" for a wasp. What a sighting is kept as when the
+     * shape is all somebody is sure of.
+     */
+    fun holding(group: String, shapes: Set<String>): Int {
+        val whole = groupTaxon(this, group)
+        val chosen = clues.outlinesFor(group).filter { it.key in shapes }
+        if (chosen.isEmpty()) return whole
+        val lines = tree.branch(group).families
+            .filter { f -> tree.species(f.taxonId).any { s -> chosen.any { clues.fits(it, s, f.scientificName) } } }
+            .map { it.lineage }
+        val shared = lines.reduceOrNull { a, b -> a.zip(b).takeWhile { (x, y) -> x == y }.map { it.first } }.orEmpty()
+        return shared.lastOrNull { it in taxonomy && common(it) != null && shared.indexOf(it) >= shared.indexOf(whole) } ?: whole
+    }
+
     fun seen(records: List<Record>): Set<Int> =
         records.mapNotNullTo(HashSet()) { r -> r.taxonId.takeIf { it in checklist.species } }
 
@@ -89,6 +108,30 @@ fun loadNames(context: Context): OtherNames = runCatching {
     val file = Json { ignoreUnknownKeys = true }.decodeFromString<NamesFile>(text)
     OtherNames(file.en.byId(), file.da.byId(), file.also.byId())
 }.getOrDefault(OtherNames())
+
+/** `clues.json` and `outlines.json`. Without them the photographs still come, commonest first. */
+fun loadClues(context: Context): Clues = runCatching {
+    val json = Json { ignoreUnknownKeys = true }
+    fun text(name: String) = context.assets.open(name).use { it.readBytes().decodeToString() }
+    val file = json.decodeFromString<CluesFile>(text("clues.json"))
+    val outlines = json.decodeFromString<List<OutlineRow>>(text("outlines.json")).map {
+        Outline(it.key, it.group, it.heading, it.label, it.hint, it.fits.toSet(), it.mistaken.toSet(), it.credit)
+    }
+    Clues(outlines, file.months.byId(), file.mm.byId(), file.grams.byId())
+}.getOrDefault(Clues())
+
+@Serializable
+private data class CluesFile(
+    val months: Map<String, IntArray> = emptyMap(),
+    val mm: Map<String, Float> = emptyMap(),
+    val grams: Map<String, Float> = emptyMap(),
+)
+
+@Serializable
+private data class OutlineRow(
+    val key: String, val group: String, val heading: String, val label: String, val hint: String,
+    val fits: List<String>, val mistaken: List<String> = emptyList(), val credit: String = "",
+)
 
 @Serializable
 private data class NamesFile(
