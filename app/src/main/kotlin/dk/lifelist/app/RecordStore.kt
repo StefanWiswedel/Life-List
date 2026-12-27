@@ -393,7 +393,7 @@ class RecordStore internal constructor(private val root: File) {
         return change { all -> if (all.any { it.id == id }) all else all + record } && deleted.take(id)
     }
 
-    /** From "not kept yet" on to the list. On the list first, for the same reason. */
+    /** From "not added yet" on to the list. On the list first, for the same reason. */
     fun keep(record: Record): Boolean = add(record).also { if (it) drafts.take(record.id) }
 
     /** Back again, for "Undo". */

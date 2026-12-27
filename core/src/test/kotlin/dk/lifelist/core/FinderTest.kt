@@ -81,6 +81,13 @@ class FinderTest {
         assertFinds("bumblebee", "Bombus", within = 2)
     }
 
+    /** A rose came up for "seve" with no seven on it anywhere. */
+    @Test fun `a match on a name that is not shown says which`() {
+        val hits = RealAssets.finder.find("seve").hits.associateBy { RealAssets.checklist.species[it.taxonId]?.scientificName }
+        assertEquals("Seven-sisters Rose", hits.getValue("Rosa multiflora").matched)
+        assertEquals(null, hits.getValue("Coccinella septempunctata").matched)
+    }
+
     @Test fun `nonsense is not given an answer`() {
         assertEquals(emptyList(), RealAssets.finder.find("x").hits)
         assertEquals(emptyList(), RealAssets.finder.find("qqzzvvkk").hits)

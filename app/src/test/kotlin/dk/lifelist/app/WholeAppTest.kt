@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -93,15 +94,14 @@ class WholeAppTest {
 
     private fun type(text: String) = app.onNode(hasSetTextAction()).performTextInput(text)
 
+    /** Look it up, and the + beside it. */
     private fun addByName(typed: String, latin: String) {
-        tap("Name")
-        waitFor("What did you see?")
+        tap("Find any species")
+        waitFor("Find a species")
         type(typed)
-        // The row, not the box it was typed into.
-        val row = hasText(latin, substring = true) and hasClickAction() and !hasSetTextAction() and
-            !hasText("Not sure which", substring = true)
+        val row = hasText(latin, substring = true) and hasClickAction() and !hasSetTextAction()
         app.waitUntil(30_000) { app.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
-        app.onAllNodes(row).onFirst().performClick()
+        app.onAllNodes(hasContentDescription("to life list", substring = true)).onFirst().performClick()
         app.waitUntil(10_000) { list().isNotEmpty() }
     }
 
@@ -169,8 +169,8 @@ class WholeAppTest {
         tap("Coccinellidae")
         waitFor("Seven-spot Ladybird")
         tap("Seven-spot Ladybird")
-        waitFor("I saw this")
-        tap("I saw this")
+        waitFor("Add to life list")
+        tap("Add to life list")
         app.waitUntil(5_000) { list().size == 1 }
         waitFor("Your sightings")
         shot("species-logged")
@@ -194,6 +194,7 @@ class WholeAppTest {
     @Test fun `a buzzard has a name, and goes with the birds`() {
         addByName("Buteo buteo", "Buteo buteo")
         waitFor("Common Buzzard")
+        back()
         waitFor("1 of 496 found")
     }
 
@@ -207,11 +208,11 @@ class WholeAppTest {
     }
 
     @Test fun `some kind of warbler is kept as a bird, with the word on it`() {
-        tap("Name")
-        waitFor("What did you see?")
+        tap("Find any species")
+        waitFor("Find a species")
         type("warbler")
-        waitFor("Not sure which?")
-        tap("Not sure which?")
+        waitFor("Saw one and not sure which?")
+        tap("Saw one and not sure which?")
         waitFor("What kind of thing was it?")
         shot("lookalikes-groups")
         tap("Birds")
@@ -219,8 +220,8 @@ class WholeAppTest {
         tap("Not sure, skip")
         waitFor("About how big?")
         tap("Not sure, skip")
-        waitFor("Keep it as birds")
-        tap("Keep it as birds")
+        waitFor("Add it as birds")
+        tap("Add it as birds")
         app.waitUntil(5_000) { list().size == 1 }
         assertEquals("warbler" to 212, list().single().let { it.notes to it.taxonId })
     }
@@ -246,16 +247,52 @@ class WholeAppTest {
         back(); waitFor("Which shape is it like?")
         tap("Next"); tap("Smaller than a sparrow")
         waitFor("Long-tailed Tit")
-        tap("Keep it as")
+        tap("Not sure. Add it as")
         app.waitUntil(5_000) { list().size == 1 }
         assertEquals("Shape like tit, size about smaller than a sparrow", list().single().notes)
         shot("photos-kept")
     }
 
+    @Test fun `a picture leads to the whole page about it, and that is where it is added`() {
+        tap("Describe")
+        waitFor("What kind of thing was it?")
+        shot("describe")
+        tap("Birds")
+        waitFor("Which shape is it like?")
+        app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Strong bill"))
+        tap("Strong bill"); tap("Next")
+        waitFor("About how big?")
+        tap("Not sure, skip")
+        waitFor("Hooded Crow")
+        tap("Hooded Crow")
+        waitFor("In Denmark")
+        waitFor("Corvus cornix")
+        waitFor("Not sure. Add it as crows, magpies and jays")
+        shot("species-deciding")
+        // A look at one is not a decision.
+        back(); waitFor("Does one of these look right?")
+        assertTrue(list().isEmpty())
+        tap("Hooded Crow"); waitFor("In Denmark")
+        tap("Add to life list")
+        app.waitUntil(5_000) { list().size == 1 }
+        assertEquals("Hooded Crow", ChecklistAssets(app.activity).checklist.species[list().single().taxonId]?.vernacularEn)
+        waitFor("Find any species")
+    }
+
+    @Test fun `not sure of the crow, but sure it was one of them`() {
+        tap("Describe"); waitFor("What kind of thing was it?"); tap("Birds")
+        waitFor("Which shape is it like?")
+        app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Strong bill"))
+        tap("Strong bill"); tap("Next"); waitFor("About how big?"); tap("Not sure, skip")
+        waitFor("Hooded Crow"); tap("Hooded Crow")
+        waitFor("Not sure. Add it as")
+        tap("Not sure. Add it as")
+        app.waitUntil(5_000) { list().size == 1 }
+        assertEquals("Looked like Hooded Crow", list().single().notes)
+    }
+
     @Test fun `an insect that got away can be kept as what it certainly was`() {
-        tap("Name")
-        waitFor("What did you see?")
-        tap("Help me work it out")
+        tap("Describe")
         waitFor("What kind of thing was it?")
         tap("Insects")
         waitFor("Which shape is it like?")
@@ -266,9 +303,9 @@ class WholeAppTest {
         waitFor("The bars are drawn at real size")
         shot("sizes-insects")
         tap("12 mm")
-        waitFor("Keep it as")
+        waitFor("Not sure. Add it as")
         shot("photos-insects")
-        tap("Keep it as")
+        tap("Not sure. Add it as")
         app.waitUntil(5_000) { list().size == 1 }
         assertEquals(6920, list().single().taxonId)
     }
@@ -310,11 +347,11 @@ class WholeAppTest {
         assertEquals("already safe", 1, waiting().size)
 
         back()
-        waitFor("Saved in Not kept yet")
-        waitFor("1 not kept yet")
+        waitFor("Saved in Not added yet")
+        waitFor("1 not added yet")
         shot("home-waiting")
         assertTrue(list().isEmpty())
-        tap("1 not kept yet")
+        tap("1 not added yet")
         waitFor("Not named yet")
         tap("Not named yet")
         waitFor("No answer this time")
@@ -340,7 +377,7 @@ class WholeAppTest {
         waitFor("Ardea cinerea")
         app.onAllNodes(hasText("Ardea cinerea", substring = true) and hasClickAction() and !hasSetTextAction()).onFirst().performClick()
         waitFor("You named it")
-        tap("Keep")
+        tap("Add to life list")
         app.waitUntil(5_000) { list().size == 1 }
         assertEquals(1, list().single().photoPaths.size)
         tap("Open sighting")

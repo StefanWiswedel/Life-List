@@ -4570,6 +4570,27 @@ release recipe moved over, and has not run in its new place.
 
 ---
 
+## 101. After using it (27 Dec 2026)
+
+**Two ways to type a name, and none in plain sight to describe one.** "Name" at the bottom opened
+the same search as the box at the top. It is now "Describe", straight to the shapes.
+
+**A picture and a name is not enough to decide on.** Tapping a species in the shape search opens
+its whole page, with "Add to life list" and "Not sure. Add it as crows, magpies and jays". Back
+returns to the pictures. "Keep" is "add" everywhere it meant the list.
+
+**Not a synonym.** "seve" brings up *Coccinella septempunctata* (7-plettet mariehøne, 7,668 Danish
+records) and *Hippodamia septemmaculata* (7-prikket mariehøne, 13). Two accepted species, and GBIF
+gives "Syvprikket mariehøne" for both. Search rows now show the record count beside a Danish name.
+The rose underneath was there for "Seven-sisters Rose", which no row said; now it does.
+
+**The strip was in the sheets too.** A sheet is its own window with its own contrast film.
+
+**`packs.yml` published the data and then failed.** GitHub signs download links for GET, so asking
+with HEAD gets a 401. `check_packs.py` now fetches one byte.
+
+---
+
 ## Open questions
 
 1. **Inference backend.** Accept the CPU-EP-first proposal in §1 above, or hold NNAPI as the

@@ -36,14 +36,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -234,7 +232,7 @@ fun SightingScreen(
         }
         if (draft) Actions {
             if (id != ROOT_ID) {
-                Press("Keep as ${book.title(id)}", onKeep, Modifier.fillMaxWidth(), main = true)
+                Press("Add to life list", onKeep, Modifier.fillMaxWidth(), main = true)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Press("Name it", { go(Place.Find(Why.Rename(record.id))) }, Modifier.weight(1f), main = id == ROOT_ID, small = true)
@@ -243,7 +241,7 @@ fun SightingScreen(
         }
     }
 
-    if (adding) ModalBottomSheet({ adding = false }, sheetState = rememberModalBottomSheetState(true)) {
+    if (adding) Sheet({ adding = false }) {
         Column(Modifier.padding(16.dp, 0.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Heading("Add to this sighting")
             if (record.photoPaths.size < MAX_PHOTOS) {

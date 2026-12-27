@@ -39,9 +39,9 @@ When trading off, trade in favour of a record being keepable at the rank the evi
 | stage 6 (`export.py`) | written; **one 350 MB fp32 file, pixels → logits**, §21–22 |
 | stage 5 (eval) | `evaluation.py` — per-group table and a threshold sweep (§41) |
 | iNat→GBIF bridge | `lifelist-bridge` → `shared/model/taxon_bridge.json`; stage 4 needs no dumps (§42) |
-| `app/` — Android | **home is the tree**: thirteen groups, your last finds above, Photo / Sound / Name below (§98) |
+| `app/` — Android | **home is the tree**: thirteen groups, your last finds above, Photo / Sound / Describe below (§98) |
 | getting about | one stack of `Place`s; Back is always the last page, at the same spot in it (§98) |
-| not kept yet | a photograph is saved as a draft before the model sees it; deleted sightings last 30 days (§98) |
+| not added yet | a photograph is saved as a draft before the model sees it; deleted sightings last 30 days (§98) |
 | looking a name up | `Finder` — English, Danish, Latin, from the second letter, forgiving (§98) |
 | seen, not photographed | shape, then size, then photographs likeliest for the month: `Clues`, `LookalikeScreens.kt`. **An answer reorders and never removes** (§99) |
 | Danish names | **9,917 of 14,553 species**, `shared/model/names.json`, shown on the species page (§98) |

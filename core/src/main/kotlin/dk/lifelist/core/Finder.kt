@@ -27,18 +27,32 @@ fun Taxonomy.renamed(english: Map<Int, String>): Taxonomy =
  */
 class Finder(taxonomy: Taxonomy, checklist: Checklist, names: OtherNames = OtherNames()) {
 
-    data class Hit(val taxonId: Int, val rank: String)
+    data class Hit(
+        val taxonId: Int,
+        val rank: String,
+        /** What was typed, when it is a name the app never shows for this. */
+        val matched: String? = null,
+    )
 
     /** [guess] when nothing matched as typed and these are the nearest spellings. */
     data class Found(val hits: List<Hit>, val guess: Boolean)
 
-    private class Name(text: String, val penalty: Int) {
+    private class Name(val text: String, val penalty: Int) {
         val whole = fold(text)
         val words = whole.split(' ').filter { it.isNotEmpty() }
         val joined = whole.replace(" ", "")
     }
 
     private class Entry(val hit: Hit, val names: List<Name>, val weight: Long, val broad: Boolean)
+
+    /** The entry with its best score, and the name that earned it if that one is never shown. */
+    private inline fun Entry.best(score: (Name) -> Int): Pair<Entry, Int>? {
+        var least = NONE
+        var by: Name? = null
+        for (name in names) score(name).let { if (it < least) { least = it; by = name } }
+        val name = by ?: return null
+        return (if (name.penalty == 0) this else Entry(hit.copy(matched = name.text), names, weight, broad)) to least
+    }
 
     private val entries: List<Entry>
 
@@ -84,8 +98,7 @@ class Finder(taxonomy: Taxonomy, checklist: Checklist, names: OtherNames = Other
         val joined = typed.replace(" ", "")
 
         val exact = entries.mapNotNull { entry ->
-            entry.names.minOf { score(it, typed, words, joined) }
-                .takeIf { it < NONE }?.let { entry to it }
+            entry.best { score(it, typed, words, joined) }
         }
         if (exact.isNotEmpty()) {
             return Found(
@@ -101,8 +114,7 @@ class Finder(taxonomy: Taxonomy, checklist: Checklist, names: OtherNames = Other
         }
         if (joined.length < 4) return Found(emptyList(), false)
         val near = entries.mapNotNull { entry ->
-            entry.names.minOf { slips(it, words, joined) }
-                .takeIf { it < NONE }?.let { entry to it }
+            entry.best { slips(it, words, joined) }
         }
         return Found(
             near.sortedWith(

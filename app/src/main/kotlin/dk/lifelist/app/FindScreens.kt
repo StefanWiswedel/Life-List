@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dk.lifelist.core.Finder
-import dk.lifelist.core.LifeList
 import dk.lifelist.core.ROOT_ID
 import dk.lifelist.core.Record
 import kotlinx.coroutines.Dispatchers
@@ -118,9 +117,10 @@ fun FindScreen(
                 // First when they typed a kind of thing, last when they typed a species.
                 val vague = result.hits.firstOrNull()?.let { it.rank != "species" } ?: true
                 fun unsure() {
-                    if (!reading && why !is Why.Rename) item(key = "unsure") {
+                    if (why !is Why.Rename) item(key = "unsure") {
                         Press(
-                            "Not sure which? Keep it as a group, noted “$typed”", { onNoName(typed) },
+                            if (reading) "Saw one and not sure which?" else "Not sure which? Work it out, noted “$typed”",
+                            { onNoName(typed) },
                             Modifier.fillMaxWidth().padding(16.dp, 12.dp, 16.dp, 4.dp), small = true,
                         )
                     }
@@ -132,15 +132,15 @@ fun FindScreen(
                 items(result.hits, key = { it.taxonId }) { hit ->
                     TaxonLine(
                         book, hit.taxonId, hit.taxonId in seen, yours[hit.taxonId],
-                        note = book.danish(hit.taxonId)?.takeIf { danishHit(it, typed) },
+                        note = whyFound(book, hit, typed),
                         end = {
                             if (reading) IconButton(onClick = { onAdd(hit.taxonId) }, Modifier.size(56.dp)) {
-                                Icon(Icons.Filled.Add, contentDescription = "Add ${book.title(hit.taxonId)} to your list")
+                                Icon(Icons.Filled.Add, contentDescription = "Add ${book.title(hit.taxonId)} to life list")
                             }
                         },
                     ) { onPick(hit.taxonId) }
                 }
-                if (!vague) unsure()
+                if (!vague && !reading) unsure()
                 if (result.hits.isEmpty() && found?.first == typed) item(key = "none") {
                     Text(
                         "Nothing on the Danish list matches that. Check the spelling, or try the group it belongs to.",
@@ -150,6 +150,18 @@ fun FindScreen(
             }
         }
     }
+}
+
+/**
+ * The name that was matched, when it is not one the row shows anyway, and how common the thing is.
+ *
+ * "seve" brought up a rose with no seven anywhere on it (Seven-sisters Rose), and two ladybirds
+ * whose Danish names differ by three letters, one of them recorded 7,668 times and the other 13.
+ */
+private fun whyFound(book: Book, hit: Finder.Hit, typed: String): String? {
+    val name = book.danish(hit.taxonId)?.takeIf { danishHit(it, typed) } ?: hit.matched?.let { "Also called $it" } ?: return null
+    val records = book.checklist.species[hit.taxonId]?.records ?: return name
+    return "$name, ${thousands(records)} ${if (records == 1) "record" else "records"}"
 }
 
 /** Show the Danish name only when that is the one being typed. */
@@ -204,15 +216,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.before(
         title("Or keep it broader")
         items(suggestions.broader, key = { "b$it" }) { id ->
             TaxonLine(book, id, found = false) { onPick(id) }
-        }
-    }
-    if (why == Why.Add) {
-        val lately = LifeList.recent(records, 40).filter { it.taxonId in seen }.take(6)
-        if (lately.isNotEmpty()) {
-            title("Seen lately")
-            items(lately, key = { "l${it.id}" }) { record ->
-                TaxonLine(book, record.taxonId, true, yours[record.taxonId]) { onPick(record.taxonId) }
-            }
         }
     }
 }
@@ -333,7 +336,7 @@ fun DraftsScreen(
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Color.White)) {
-        Top("Not kept yet", onBack)
+        Top("Not added yet", onBack)
         Text(
             "Kept safe, but not on your list. Open one to decide.",
             color = Look.Soft, modifier = Modifier.padding(16.dp, 0.dp, 16.dp, 10.dp),

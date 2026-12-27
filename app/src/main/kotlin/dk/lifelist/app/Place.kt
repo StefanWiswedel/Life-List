@@ -14,9 +14,18 @@ sealed interface Why {
     /** To name what was just recorded. */
     data class Heard(val clip: String) : Why
 
-    /** To change a sighting, on the list or not kept yet. */
+    /** To change a sighting, on the list or not added yet. */
     data class Rename(val id: String) : Why
 }
+
+/** A sighting looking for its name: what for, what to note on it, and what to fall back on. */
+data class Pick(
+    val why: Why,
+    /** What they typed, which stays on the sighting whatever it is called. */
+    val note: String? = null,
+    /** The safe answer, such as "Crows, magpies and jays". */
+    val broad: Int,
+)
 
 /**
  * Everywhere there is to be.
@@ -29,7 +38,8 @@ sealed interface Place {
     data object Home : Place
     data class Branch(val group: String, val section: String? = null) : Place
     data class Family(val taxonId: Int, val filter: String = "") : Place
-    data class Species(val taxonId: Int) : Place
+    /** [pick] when it was opened to decide whether this is what somebody saw. */
+    data class Species(val taxonId: Int, val pick: Pick? = null) : Place
     data class Find(val why: Why) : Place
 
     /** Shape, size and time of year, for somebody with no name to type. */

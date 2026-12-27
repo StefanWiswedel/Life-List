@@ -12,7 +12,7 @@ name: packs
 on:
   push:
     branches: [main]
-    paths: ['app/src/main/assets/packs.json', '.github/workflows/packs.yml']
+    paths: ['app/src/main/assets/packs.json', '.github/workflows/packs.yml', 'training/tools/*_packs.py']
   workflow_dispatch:
     inputs:
       tag:
@@ -36,7 +36,7 @@ jobs:
       - name: Publish what packs.json describes
         if: ${{ !inputs.tag }}
         run: |
-          if python3 training/tools/check_packs.py; then exit 0; fi
+          if python3 training/tools/check_packs.py --once; then exit 0; fi
           TAG=$(python3 -c "import json;print(json.load(open('app/src/main/assets/packs.json'))['tag'])")
           if [ "${TAG}" != "data-1" ]; then
             echo "::error::${TAG} is not published. Run this workflow by hand to make it."

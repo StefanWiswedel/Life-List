@@ -72,7 +72,7 @@ fun ResultScreen(
     book: Book,
     outcome: Outcome,
     photos: List<Bitmap>,
-    /** The sighting being made: on the list if [kept], otherwise not kept yet. */
+    /** The sighting being made: on the list if [kept], otherwise not added yet. */
     record: Record?,
     kept: Boolean,
     /** A name you gave it yourself, over whatever the model said. */
@@ -149,7 +149,7 @@ fun ResultScreen(
                         }
                     }
                     id == null -> Column(Modifier.padding(Sides), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Heading("Keep it as")
+                        Heading("Add it to your life list as")
                         listOf("Insects", "Birds", "Plants", "Fungi", "Mammals", null).chunked(2).forEach { pair ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 pair.forEach { group ->
@@ -219,7 +219,7 @@ fun ResultScreen(
         } else Actions {
             if (id != null) {
                 Press(
-                    if (species) "Keep ${book.title(id)}" else "Keep as ${book.title(id)}", onKeep,
+                    "Add to life list", onKeep,
                     Modifier.fillMaxWidth(), main = true,
                 )
             } else Press("Name it", onName, Modifier.fillMaxWidth(), main = true)

@@ -392,9 +392,9 @@ private fun HeardRow(
                 Quiet(subtitle(entry))
             }
             when {
-                entry.saved -> Text("Kept", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp))
+                entry.saved -> Text("Added", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp))
                 attaching -> Press("Use", { onSave(entry) }, main = sure, small = true)
-                sure -> Press("Keep", { onSave(entry) }, main = true, small = true)
+                sure -> Press("Add", { onSave(entry) }, main = true, small = true)
                 else -> Press("Look", { onLook(entry) }, small = true)
             }
         }

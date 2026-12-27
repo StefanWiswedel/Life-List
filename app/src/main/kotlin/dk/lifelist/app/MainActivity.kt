@@ -40,10 +40,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -190,7 +188,7 @@ private data class Said(val text: String, val actions: List<Pair<String, () -> U
 private val Place.isWork: Boolean
     get() = this == Place.Capture() || this == Place.Thinking || this == Place.Result ||
         (this is Place.Compare && id == null) || this == Place.Find(Why.Photo) ||
-        (this is Place.Lookalikes && why == Why.Photo)
+        (this is Place.Lookalikes && why == Why.Photo) || (this is Place.Species && pick?.why == Why.Photo)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -308,7 +306,9 @@ fun App() {
     fun dropWhileTop(which: (Place) -> Boolean) = drop(stack.takeLastWhile { it.key != 0 && which(it.place) })
     /** The next step of the photograph in hand, in place of the last one. */
     fun work(place: Place) { dropWhileTop { it.isWork }; go(place) }
-    fun leaveNaming() = dropWhileTop { it is Place.Find || it is Place.Lookalikes || it is Place.Compare }
+    fun leaveNaming() = dropWhileTop { 
+        it is Place.Find || it is Place.Lookalikes || it is Place.Compare || (it is Place.Species && it.pick != null)
+    }
 
     // -- what there is to know ------------------------------------------------------------
 
@@ -459,7 +459,7 @@ fun App() {
     /**
      * On to the disk, before anything has looked at it.
      *
-     * A new sighting starts as "not kept yet". Another photograph of one already on the list
+     * A new sighting starts as "not added yet". Another photograph of one already on the list
      * goes straight on it. Either way, leaving any screen after this loses nothing.
      */
     fun saveShots() {
@@ -573,13 +573,13 @@ fun App() {
         }
     }
 
-    /** Out of the photograph in hand. It waits under "not kept yet" unless it is on the list. */
+    /** Out of the photograph in hand. It waits under "not added yet" unless it is on the list. */
     fun leaveWork() {
         val id = sightingId
         val waiting = !onList && shots.isNotEmpty()
         dropWhileTop { it.isWork }
         letGo()
-        if (waiting && id != null) say("Saved in Not kept yet", "Discard" to { discard(id) })
+        if (waiting && id != null) say("Saved in Not added yet", "Discard" to { discard(id) })
     }
 
     /** Put what is in hand on the list, or change what it is there as. */
@@ -930,7 +930,7 @@ fun App() {
         val ids = waiting.map { draftOf(it) }
         heard = emptyList()
         if (ids.isNotEmpty()) say(
-            "${ids.size} heard, saved in Not kept yet",
+            "${ids.size} heard, saved in Not added yet",
             "Discard" to { ids.forEach { store.discardDraft(it) } },
         )
     }
@@ -1012,6 +1012,17 @@ fun App() {
     }
     BackHandler(enabled = stack.size > 1) { back() }
 
+    /** A name has been decided on, however it was come by. */
+    fun settle(why: Why, id: Int, note: String?) {
+        leaveNaming()
+        when (why) {
+            Why.Photo -> { finishThinking(); keepInHand(id, byYou = true, note = note) }
+            is Why.Heard -> log(id, note, why.clip)
+            is Why.Rename -> rename(why.id, id, note)
+            else -> log(id, note)
+        }
+    }
+
     // Icons that can be seen against whatever is under them.
     val window = (view.context as? ComponentActivity)?.window
     SideEffect {
@@ -1066,7 +1077,15 @@ fun App() {
                             it, place.taxonId, records, about, clipPlayer.playing,
                             onPlay = { path -> clipPlayer.toggle(path) },
                             onOpenPhoto = { photo -> viewing = photo },
-                            onSaw = { log(place.taxonId) }, go = ::go, onBack = ::pop,
+                            onSaw = {
+                                val pick = place.pick
+                                if (pick == null) log(place.taxonId) else settle(pick.why, place.taxonId, pick.note)
+                            },
+                            go = ::go, onBack = ::pop,
+                            pick = place.pick,
+                            onBroad = {
+                                place.pick?.let { p -> settle(p.why, p.broad, "Looked like ${it.title(place.taxonId)}") }
+                            },
                         )
 
                         is Place.Find -> {
@@ -1096,13 +1115,13 @@ fun App() {
                                     }
                                 },
                                 onAdd = { id -> log(id) },
-                                onNoName = { typed -> go(Place.Lookalikes(place.why, typed)) },
+                                onNoName = { typed -> go(Place.Lookalikes(if (place.why == Why.Read) Why.Add else place.why, typed)) },
                                 onBack = ::pop,
                             )
                         }
 
                         is Place.Lookalikes -> LookalikesScreen(
-                            it, place.note, place.group,
+                            it, place.note, place.why, place.group,
                             month = monthOf(
                                 when (val why = place.why) {
                                     is Why.Rename -> store.find(why.id)?.observedAt
@@ -1110,15 +1129,8 @@ fun App() {
                                     else -> null
                                 } ?: System.currentTimeMillis()
                             ),
-                            onKeep = { id, note ->
-                                leaveNaming()
-                                when (val why = place.why) {
-                                    Why.Photo -> { finishThinking(); keepInHand(id, byYou = true, note = note) }
-                                    is Why.Heard -> log(id, note, why.clip)
-                                    is Why.Rename -> rename(why.id, id, note)
-                                    else -> log(id, note)
-                                }
-                            },
+                            onKeep = { id, note -> settle(place.why, id, note) },
+                            onOpen = { id, pick -> go(Place.Species(id, pick)) },
                             onBack = ::pop,
                         )
 
@@ -1214,7 +1226,7 @@ fun App() {
                             onStash = { some ->
                                 val id = stash(some)
                                 pop()
-                                say("${some.size} ${if (some.size == 1) "photo" else "photos"} saved in Not kept yet", "Discard" to { discard(id) })
+                                say("${some.size} ${if (some.size == 1) "photo" else "photos"} saved in Not added yet", "Discard" to { discard(id) })
                             },
                             onClose = ::pop,
                         )
@@ -1538,7 +1550,7 @@ private fun SettingsSheet(
     onRestore: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Sheet(onDismiss) {
         Column(
             Modifier.padding(16.dp, 0.dp, 16.dp, 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1547,7 +1559,7 @@ private fun SettingsSheet(
             Press("How sure before it names something", onCertainty, Modifier.fillMaxWidth())
             Press("Back up my list", onBackUp, Modifier.fillMaxWidth(), enabled = enabled)
             Quiet(lastBackup)
-            if (waiting > 0) Quiet("The $waiting not kept yet are not on your list, so a backup leaves them out.")
+            if (waiting > 0) Quiet("The $waiting not added yet are not on your list, so a backup leaves them out.")
             Press("Restore from a backup", onRestore, Modifier.fillMaxWidth(), enabled = enabled)
             // The only way to install this app is to sideload it, and "I see no difference" is
             // otherwise impossible to tell from "this is still last week's".

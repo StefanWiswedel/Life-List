@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,18 +30,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,16 +86,18 @@ private fun monthName(month: Int?) =
  * photographs up or down and none takes one away (see [Clues]), and every question can be
  * skipped, because "not sure" is most of what people know about a bird that has just left.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LookalikesScreen(
     book: Book,
     note: String,
+    why: Why,
     /** Already known, when it is asked from the page about birds. */
     startWith: String?,
     /** 1 to 12: when it was seen. */
     month: Int,
     onKeep: (taxonId: Int, note: String?) -> Unit,
+    /** Read about one before deciding. */
+    onOpen: (taxonId: Int, Pick) -> Unit,
     onBack: () -> Unit,
 ) {
     var group by rememberSaveable { mutableStateOf(startWith) }
@@ -143,9 +142,9 @@ fun LookalikesScreen(
         Step.SIZE -> Sizes(group!!, book.clues.sizesFor(group!!), size, { size = it; step = Step.PHOTOS }, ::back)
 
         Step.PHOTOS -> Photos(
-            book, group!!, shapes, size, around, section, note.takeIf { it.isNotBlank() },
+            book, group!!, shapes, size, around, section, note.takeIf { it.isNotBlank() }, why,
             onShape = { step = Step.SHAPE }, onSize = { step = Step.SIZE },
-            onMonth = { around = it }, onSection = { section = it }, onKeep = onKeep, onBack = ::back,
+            onMonth = { around = it }, onSection = { section = it }, onKeep = onKeep, onOpen = onOpen, onBack = ::back,
         )
     }
 }
@@ -297,7 +296,6 @@ private fun Answer(text: String, shape: String? = null, menu: Boolean = false, o
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Photos(
     book: Book,
@@ -307,19 +305,19 @@ private fun Photos(
     month: Int?,
     section: String?,
     typed: String?,
+    why: Why,
     onShape: () -> Unit,
     onSize: () -> Unit,
     onMonth: (Int?) -> Unit,
     onSection: (String?) -> Unit,
     onKeep: (Int, String?) -> Unit,
+    onOpen: (Int, Pick) -> Unit,
     onBack: () -> Unit,
 ) {
-    val pictures = LocalPictures.current
     val outlines = remember(book, group) { book.clues.outlinesFor(group) }
     val sizes = remember(book, group) { book.clues.sizesFor(group) }
     val picked = outlines.filter { it.key in shapes }
     var many by rememberSaveable { mutableStateOf(TILES) }
-    var asking by remember { mutableStateOf<Int?>(null) }
     var choosing by remember { mutableStateOf(false) }
 
     val ranked = remember(book, group, section, shapes, size, month) {
@@ -328,11 +326,6 @@ private fun Photos(
         ) { book.tree.familyOf(it.taxonId)?.scientificName }
     }
     val broad = remember(book, group, shapes) { book.holding(group, shapes.toSet()) }
-    val name = when {
-        broad == Book.ANIMAL -> "an animal"
-        broad == groupTaxon(book, group) -> group.lowercase()
-        else -> book.title(broad).lowercase()
-    }
     // What they were sure of is worth more next month than the word "Birds".
     val noted = typed ?: listOfNotNull(
         picked.joinToString(" or ") { it.label.lowercase() }.takeIf { it.isNotEmpty() }?.let { "shape like $it" },
@@ -373,8 +366,9 @@ private fun Photos(
                 Quiet(if (month == null) "Most recorded in Denmark first." else "Likeliest in Denmark in ${monthName(month)} first.")
             }
             items(ranked.take(many), key = { it.taxonId }) { species ->
-                Column(Modifier.clickable(role = Role.Button) { asking = species.taxonId }) {
-                    Thumb(null, species.taxonId, 164.dp)
+                // To the whole page about it. A photograph and a name was not enough to decide on.
+                Column(Modifier.clickable(role = Role.Button) { onOpen(species.taxonId, Pick(why, typed, broad)) }) {
+                    BoxWithConstraints { Thumb(null, species.taxonId, maxWidth) }
                     Spacer(Modifier.height(5.dp))
                     val common = book.common(species.taxonId)
                     Text(common?.let { AnnotatedString(it) } ?: book.latin(species.taxonId), fontWeight = FontWeight.SemiBold, lineHeight = 19.sp)
@@ -387,35 +381,9 @@ private fun Photos(
         }
         Actions {
             Press(
-                "Keep it as $name" + (typed?.let { ", noted “$it”" } ?: ""), { onKeep(broad, noted) },
+                "Not sure. Add it as ${book.kind(broad)}", { onKeep(broad, noted) },
                 Modifier.fillMaxWidth(),
             )
-        }
-    }
-    // Tapping a photograph used to be enough to file a species. A thumb slipping while scrolling
-    // put a Hooded Crow on the list, so now it asks.
-    asking?.let { id ->
-        ModalBottomSheet(
-            onDismissRequest = { asking = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (pictures.has(id)) BigPicture(
-                    rememberPicture(id, 700), "Reference photo",
-                    pictures.credit(id)?.let { "Reference photo by ${it.credit}" }, 230.dp,
-                )
-                Text(book.title(id), style = MaterialTheme.typography.headlineSmall)
-                if (book.common(id) != null) Text(book.latin(id), fontSize = 18.sp)
-                Text("Looking alike is not an identification. Keep the name only if you are sure.", color = Look.Soft)
-                Press("Keep ${book.title(id)}", { asking = null; onKeep(id, typed) }, Modifier.fillMaxWidth(), main = true)
-                Press(
-                    "Keep as $name, noted “looked like ${book.title(id)}”",
-                    { asking = null; onKeep(broad, "Looked like ${book.title(id)}") }, Modifier.fillMaxWidth(),
-                )
-            }
         }
     }
 }

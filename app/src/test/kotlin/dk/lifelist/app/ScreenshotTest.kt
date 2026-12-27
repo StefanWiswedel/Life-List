@@ -151,13 +151,20 @@ class ScreenshotTest {
     @Test fun `a species not found yet`() =
         shoot { SpeciesScreen(book, id("Harmonia axyridis"), mine, about, null, {}, {}, {}, {}, {}) }
 
+    @Test fun `a species, deciding`() = shoot {
+        SpeciesScreen(
+            book, id("Corvus cornix"), mine, About.Nothing, null, {}, {}, {}, {}, {},
+            pick = Pick(Why.Add, null, id("Corvidae")),
+        )
+    }
+
     @Test fun `a species you have`() =
         shoot { SpeciesScreen(book, id("Turdus merula"), mine, About.Nothing, null, {}, {}, {}, {}, {}) }
 
     // -- names ---------------------------------------------------------------------------
 
     @Test fun `naming, before typing`() =
-        shoot { FindScreen(book, Why.Add, mine, Suggestions(), {}, {}, {}, {}) }
+        shoot { FindScreen(book, Why.Photo, mine, Suggestions(), {}, {}, {}, {}) }
 
     @Test fun `changing a name`() = shoot {
         FindScreen(
@@ -170,11 +177,11 @@ class ScreenshotTest {
         )
     }
 
-    @Test fun `what kind of thing was it`() = shoot { LookalikesScreen(book, "", null, 6, { _, _ -> }, {}) }
+    @Test fun `what kind of thing was it`() = shoot { LookalikesScreen(book, "", Why.Add, null, 6, { _, _ -> }, { _, _ -> }, {}) }
 
-    @Test fun `which shape of bird`() = shoot { LookalikesScreen(book, "", "Birds", 6, { _, _ -> }, {}) }
+    @Test fun `which shape of bird`() = shoot { LookalikesScreen(book, "", Why.Add, "Birds", 6, { _, _ -> }, { _, _ -> }, {}) }
 
-    @Test fun `which shape of insect`() = shoot { LookalikesScreen(book, "", "Insects", 6, { _, _ -> }, {}) }
+    @Test fun `which shape of insect`() = shoot { LookalikesScreen(book, "", Why.Add, "Insects", 6, { _, _ -> }, { _, _ -> }, {}) }
 
     // -- sightings -----------------------------------------------------------------------
 

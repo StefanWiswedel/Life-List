@@ -61,6 +61,9 @@ class Book(
         else -> common(taxonId) ?: scientific(taxonId) ?: "A name this version does not know"
     }
 
+    /** For the middle of a sentence: "crows, magpies and jays", "an animal". */
+    fun kind(taxonId: Int): String = if (taxonId == ANIMAL) "an animal" else title(taxonId).lowercase()
+
     fun rank(taxonId: Int): String =
         if (taxonId < 0) "genus" else taxonomy.nodeOrNull(taxonId)?.rank ?: "species"
 

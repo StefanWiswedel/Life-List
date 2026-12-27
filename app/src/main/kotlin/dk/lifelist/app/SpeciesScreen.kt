@@ -69,6 +69,9 @@ fun SpeciesScreen(
     onSaw: () -> Unit,
     go: (Place) -> Unit,
     onBack: () -> Unit,
+    pick: Pick? = null,
+    /** The safe answer in place of this one. */
+    onBroad: () -> Unit = {},
 ) {
     val pictures = LocalPictures.current
     val yours = remember(records, taxonId) {
@@ -208,7 +211,7 @@ fun SpeciesScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(relatives, key = { it.taxonId }) {
-                        PictureCard(book, it.taxonId) { go(Place.Species(it.taxonId)) }
+                        PictureCard(book, it.taxonId) { go(Place.Species(it.taxonId, pick)) }
                     }
                 }
             }
@@ -216,9 +219,14 @@ fun SpeciesScreen(
         }
         Actions {
             Press(
-                if (yours.isEmpty()) "I saw this" else "Add another sighting", onSaw,
-                Modifier.fillMaxWidth(), main = true,
+                when {
+                    pick?.why is Why.Rename -> "Yes, this is it"
+                    yours.isEmpty() -> "Add to life list"
+                    else -> "Add another sighting"
+                },
+                onSaw, Modifier.fillMaxWidth(), main = true,
             )
+            pick?.let { Press("Not sure. Add it as ${book.kind(it.broad)}", onBroad, Modifier.fillMaxWidth()) }
         }
     }
 }

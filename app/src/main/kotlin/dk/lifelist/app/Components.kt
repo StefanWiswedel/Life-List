@@ -519,6 +519,28 @@ fun Quiet(text: String, modifier: Modifier = Modifier) = Text(
     text, style = MaterialTheme.typography.bodySmall, color = Look.Soft, modifier = modifier,
 )
 
+/**
+ * Something that slides up over the page.
+ *
+ * A sheet is a window of its own, so Android lays its film over the strip under the buttons there
+ * too, whatever the page behind has asked for.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = androidx.compose.material3.ModalBottomSheet(
+    onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        generateSequence(view as Any?) { (it as? android.view.View)?.parent }
+            .filterIsInstance<androidx.compose.ui.window.DialogWindowProvider>().firstOrNull()?.window?.let {
+                it.isNavigationBarContrastEnforced = false
+                androidx.core.view.WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = true
+            }
+    }
+    content()
+}
+
 /** How sure, against how sure it had to be. */
 @Composable
 fun Sureness(probability: Float, needed: Float?, words: String, modifier: Modifier = Modifier) {

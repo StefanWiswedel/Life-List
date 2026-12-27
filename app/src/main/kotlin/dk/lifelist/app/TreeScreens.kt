@@ -24,7 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -144,7 +144,7 @@ fun HomeScreen(
                         .padding(start = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("$waiting not kept yet", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("$waiting not added yet", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Text("Decide when you have time", style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.width(6.dp))
                     Onwards()
@@ -201,7 +201,7 @@ private fun AddBar(go: (Place) -> Unit) {
         listOf(
             Triple("Photo", Icons.Filled.PhotoCamera, Place.Capture()),
             Triple("Sound", Icons.Filled.GraphicEq, Place.Listen()),
-            Triple("Name", Icons.Filled.Edit, Place.Find(Why.Add)),
+            Triple("Describe", Icons.Filled.Category, Place.Lookalikes(Why.Add)),
         ).forEach { (label, icon, place) ->
             Column(
                 Modifier
