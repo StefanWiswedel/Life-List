@@ -17,6 +17,10 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 junit = { module = "junit:junit", version = "4.13.2" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+# What Robolectric 4.14.1 runs for sdk=34: that Android, and its newest one for resources.
+# Both change with its version.
+robolectric-android = { module = "org.robolectric:android-all-instrumented", version = "14-robolectric-10818077-i7" }
+robolectric-android-newest = { module = "org.robolectric:android-all-instrumented", version = "15-robolectric-12650502-i7" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 androidx-espresso-core = { module = "androidx.test.espresso:espresso-core", version = "3.6.1" }

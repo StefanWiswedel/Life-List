@@ -100,3 +100,23 @@ dependencies {
     testImplementation(libs.androidx.espresso.core)
     debugImplementation(libs.compose.ui.test.manifest)
 }
+
+// Robolectric fetches 300 MB of Android by itself, in the middle of a test, with no second try and
+// no cache. Maven Central refused GitHub's machines three times in one evening and every test that
+// starts the app failed for it. Gradle retries, and keeps what it gets.
+// Two configurations, because one would settle on the newer of two versions of a thing.
+val robolectricAndroid: Configuration by configurations.creating { isTransitive = false }
+val robolectricNewest: Configuration by configurations.creating { isTransitive = false }
+dependencies {
+    robolectricAndroid(libs.robolectric.android)
+    robolectricNewest(libs.robolectric.android.newest)
+}
+val fetchAndroidForTests by tasks.registering(Copy::class) {
+    from(robolectricAndroid, robolectricNewest)
+    into(layout.buildDirectory.dir("robolectric"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(fetchAndroidForTests)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
+}
