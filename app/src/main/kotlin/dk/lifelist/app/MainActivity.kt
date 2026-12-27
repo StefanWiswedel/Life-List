@@ -3,11 +3,11 @@ package dk.lifelist.app
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import android.view.KeyEvent
-import androidx.core.content.ContextCompat
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,50 +16,38 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SmallFloatingActionButton
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -68,35 +56,43 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dk.lifelist.core.Checklist
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import dk.lifelist.core.Certainties
 import dk.lifelist.core.CertaintyTable
 import dk.lifelist.core.Determiner
 import dk.lifelist.core.Evidence
-import dk.lifelist.core.Families
-import dk.lifelist.core.Index
 import dk.lifelist.core.LifeList
 import dk.lifelist.core.LocationSource
 import dk.lifelist.core.Names
 import dk.lifelist.core.Presentation
 import dk.lifelist.core.Record
-import dk.lifelist.core.Rollup
-import dk.lifelist.core.Taxon
+import dk.lifelist.core.Sections
 import dk.lifelist.core.Sighting
 import dk.lifelist.core.Spectrograph
-import dk.lifelist.core.Taxonomy
+import dk.lifelist.core.renamed
 import dk.lifelist.core.windowOverlaps
+import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -134,18 +130,6 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * One surface.
- *
- * Home is your life list. Capture is a full-screen moment you enter on purpose and leave with
- * an X. The result slides in over it, and dismissing it puts you back on a list that just grew.
- * There is no tab bar, because there is nowhere else to be.
- *
- * A group opens on top of home rather than replacing it — the counts on the home screen were
- * going nowhere, which made them a scoreboard rather than a way in.
- */
-private enum class Screen { HOME, GROUP, CAPTURE, THINKING, RESULT, LISTEN }
-
-/**
  * The location permissions a photograph wants, and does not have yet.
  *
  * Both or neither, in one dialog: a second request raised while the first is up is dropped.
@@ -166,435 +150,153 @@ data class Shot(
     val evidence: Evidence = Evidence(),
 )
 
-/** The sighting this screen has already put on the list, so a change of mind changes *it*. */
-private data class Held(val id: String, val taxonId: Int, val photos: Int)
+/** What the model says once a sighting has more to go on than it did. An offer, never applied. */
+data class Suggestion(
+    val recordId: String,
+    val taxonId: Int,
+    val name: String,
+    val percent: String,
+    val probability: Float,
+    val threshold: Float,
+    val modelVersion: String,
+    val heard: Boolean = false,
+)
+
+/** What came back from loading the photo model. */
+private data class Loaded(
+    val outcome: Identifier.Companion.Outcome,
+    val meta: TaxonomyAssets.Meta?,
+)
 
 /** How much of the microphone to keep, in seconds, for saving a sample (§94). */
 private const val TAPE_SECONDS = 60
+
+/** How much of it to keep when you name the bird yourself. */
+private const val CLIP_SECONDS = 10
+
+/** Heard this well and it is worth deciding about later. At a floor of 0.03, wind gets a line. */
+private const val WORTH_KEEPING = 0.5f
+
+private data class Entry(val place: Place, val key: Int)
+
+/** A line at the bottom that says what just happened, and lets you take it back. */
+private data class Said(val text: String, val actions: List<Pair<String, () -> Unit>>)
+
+/** Where a photograph is being taken, looked at or named. Leaving these leaves the sighting. */
+private val Place.isWork: Boolean
+    get() = this == Place.Capture() || this == Place.Thinking || this == Place.Result ||
+        (this is Place.Compare && id == null) || this == Place.Find(Why.Photo) ||
+        (this is Place.Lookalikes && why == Why.Photo)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun App() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val store = remember { RecordStore.of(context) }
     val records by store.records.collectAsState()
-    var trouble by remember { mutableStateOf(store.trouble) }
+    val drafts by store.drafts.items.collectAsState()
+    val deleted by store.deleted.items.collectAsState()
+
     val references = remember { ReferencePhotos(context) }
+    val referenceAudio = remember { ReferenceAudio(context) }
     val wikipedia = remember { Wikipedia(context) }
     val redList = remember { RedList(context) }
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    val characters = remember { CharacterAssets(context) }
+    val largePhotos = remember { LargePhotos(context) }
+    val clipPlayer = rememberClipPlayer()
 
-
-    var screen by remember { mutableStateOf(Screen.HOME) }
-    var group by remember { mutableStateOf<String?>(null) }
+    var trouble by remember { mutableStateOf(store.trouble) }
+    var crash by remember { mutableStateOf(CrashLog.last(context)) }
+    var settings by remember { mutableStateOf(false) }
     var thresholdSheet by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Viewing?>(null) }
-    var readingAbout by remember { mutableStateOf<Int?>(null) }
-    var openRecordId by remember { mutableStateOf<String?>(null) }
-    var crash by remember { mutableStateOf(CrashLog.last(context)) }
-    // Naming an identification yourself, straight off the result screen.
-    var searchingAll by remember { mutableStateOf(false) }
-    var keepingBroader by remember { mutableStateOf(false) }
+    var said by remember { mutableStateOf<Said?>(null) }
+    var askingWhere by remember { mutableStateOf<String?>(null) }
 
-    // The accuracy the person asked for, remembered across launches. The *threshold* is derived
-    // from it per group at display time, so the same record re-renders honestly when the model
-    // changes underneath it (spec §4.4).
-    var target by remember { mutableFloatStateOf(Prefs.target(context)) }
-    var caseIndex by remember { mutableIntStateOf(0) }
+    fun say(text: String, vararg actions: Pair<String, () -> Unit>) { said = Said(text, actions.toList()) }
+    fun couldNotSave() =
+        say("That could not be saved. The phone may be out of space. Nothing was changed.")
 
-    // Listening. The session lives on a background thread and posts into these; a session is a
-    // container of observations, not one observation, so `heard` is a list that grows.
-    var listening by remember { mutableStateOf(false) }
-    var heard by remember { mutableStateOf<List<Heard>>(emptyList()) }
-    var listenedFor by remember { mutableFloatStateOf(0f) }
-    var listenNote by remember { mutableStateOf<String?>(null) }
-    var micGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED
-        )
+    // -- getting about --------------------------------------------------------------------
+
+    var stack by remember { mutableStateOf(listOf(Entry(Place.Home, 0))) }
+    var nextKey by remember { mutableIntStateOf(1) }
+    var openDrawers by remember { mutableStateOf(emptySet<String>()) }
+    val pages = rememberSaveableStateHolder()
+    val here = stack.last().place
+
+    fun drop(gone: List<Entry>) {
+        stack = stack - gone.toSet()
+        // A page opened again later is a new visit; one gone *back* to is where you left it.
+        gone.forEach { pages.removeState(it.key) }
     }
-    val recorder = remember { Recorder() }
-    // The picture of the sound, and the thing that fills it. Both outlive a session so the last
-    // ten seconds are still on screen after "Stop listening" — the moment you most want to look
-    // at what was there is just after you stopped.
-    val spectrogram = remember { SpectrogramState() }
-    val spectrograph = remember { Spectrograph(sampleRate = Listener.SAMPLE_RATE) }
-    // The stretch of the session the app has decided not to trust, because the phone was
-    // making the noise. Seconds since the session started, the same clock the windows use.
-    var mutedFromS by remember { mutableFloatStateOf(0f) }
-    var mutedToS by remember { mutableFloatStateOf(0f) }
-    /** The best classes that never cleared the detection floor, for when nothing does. */
-    var nearest by remember { mutableStateOf<List<Listener.Scored>>(emptyList()) }
-    /**
-     * The last minute of everything the microphone delivered, kept so it can be saved.
-     *
-     * Not for identifying — for *sending to somebody*. When the app hears nothing and you can
-     * hear a blue tit, the only way to find out which of a dozen things went wrong is to run
-     * the exact samples the model was given through the same graph off the phone. Every
-     * explanation this session ruled out was ruled out on somebody else's recording; this is
-     * the one that ends the guessing (§94).
-     */
-    val tape = remember { java.util.ArrayDeque<FloatArray>() }
-    var taped by remember { mutableIntStateOf(0) }
-    /** Clips written this session, so the ones no sighting used can be cleared away. */
-    val sessionClips = remember { java.util.Collections.synchronizedList(mutableListOf<String>()) }
-    /** Characters answered about the sighting on screen, by character key (§95). */
-    var answers by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    /**
-     * Whether the thing on screen might still be in front of you.
-     *
-     * The whole of §95 turns on this. A sighting that came from the camera a moment ago can be
-     * photographed again and a photograph beats a memory; one opened from the camera roll
-     * cannot, and then asking is all there is.
-     */
-    var fromCamera by remember { mutableStateOf(false) }
-    val characterAssets = remember { CharacterAssets(context) }
-    // Adding something you identified yourself, with no photograph and no model.
-    var addingByName by remember { mutableStateOf(false) }
-    val clipPlayer = rememberClipPlayer()
-    val referenceAudio = remember { ReferenceAudio(context) }
-    val occurrences = remember { OccurrenceIndex(context) }
-    // 4.7 MB of JSON, parsed on a background thread the first time a group is opened rather
-    // than at launch — the index is a screen you visit, and nobody pressing the camera button
-    // should pay for it.
-    val checklistAssets = remember { ChecklistAssets(context) }
-    val largePhotos = remember { LargePhotos(context) }
-    val checklist by produceState(Checklist.EMPTY, checklistAssets) {
-        value = withContext(Dispatchers.IO) { checklistAssets.checklist }
+    fun go(place: Place) {
+        // What the last page had to say belongs to the last page.
+        said = null
+        if (place != stack.last().place) stack = stack + Entry(place, nextKey++)
     }
-    /** Which family's full Danish roster is open, if any. */
-    var openChecklistFamily by remember { mutableStateOf<Int?>(null) }
-    var listener by remember { mutableStateOf<Listener?>(null) }
-    val audioModel = remember(listener) {
-        if (listener == null) "BirdNET"
-        else runCatching { AudioAssets.modelName(context) }.getOrDefault("BirdNET")
-    }
+    fun pop() { if (stack.size > 1) drop(listOf(stack.last())) }
+    fun home() = drop(stack.drop(1))
+    fun dropWhileTop(which: (Place) -> Boolean) = drop(stack.takeLastWhile { it.key != 0 && which(it.place) })
+    /** The next step of the photograph in hand, in place of the last one. */
+    fun work(place: Place) { dropWhileTop { it.isWork }; go(place) }
+    fun leaveNaming() = dropWhileTop { it is Place.Find || it is Place.Lookalikes || it is Place.Compare }
 
-    // The photographs *with* what each knows about itself. Coordinates used to live in a
-    // variable of their own that only one of the ways out of this screen remembered to clear,
-    // so a sighting could inherit where the last one happened (§97).
-    var shots by remember { mutableStateOf<List<Shot>>(emptyList()) }
-    val photos = remember(shots) { shots.map { it.bitmap } }
-    /** Goes up with every identification, so a slow answer cannot land on a newer photograph. */
-    var attempt by remember { mutableIntStateOf(0) }
-    var leafProbabilities by remember { mutableStateOf<FloatArray?>(null) }
-    var failure by remember { mutableStateOf<String?>(null) }
-    var held by remember { mutableStateOf<Held?>(null) }
-    var picked by remember { mutableStateOf<Choice?>(null) }
-
-    // Adding a photograph to a record that already exists, rather than to the one being made.
-    var addingPhotoTo by remember { mutableStateOf<String?>(null) }
-    // What the model says now that there are more photographs of the same individual. Offered,
-    // never applied: the home screen promises "photograph one again and it may settle", and a
-    // determination that silently rewrote itself would be a different and worse promise.
-    var suggestion by remember { mutableStateOf<Suggestion?>(null) }
+    // -- what there is to know ------------------------------------------------------------
 
     // Loading a 335 MB session takes a moment, so it happens off the main thread and the
     // absence of a model is a state rather than a crash.
-    //
-    // It used to say that and not do it: `produceState` runs on the main thread, and the first
-    // launch after every update copied 335 MB there.
-    val vision = remember { lazy { TaxonomyAssets.loadTaxonomy(context) } }
+    val names = remember { lazy { loadNames(context) } }
+    val vision = remember { lazy { TaxonomyAssets.loadTaxonomy(context).renamed(names.value.english) } }
     val loaded by produceState<Loaded?>(initialValue = null) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                val taxonomy = vision.value
                 val meta = TaxonomyAssets.loadMeta(context)
-                Loaded(Identifier.openOrReport(context, taxonomy, meta.temperature), meta, taxonomy)
+                Loaded(Identifier.openOrReport(context, vision.value, meta.temperature), meta)
             }.getOrElse {
-                Loaded(Identifier.Companion.Outcome.Failed("assets: ${it.message}"), null, null)
+                Loaded(Identifier.Companion.Outcome.Failed("assets: ${it.message}"), null)
             }
         }
     }
     val identifier = (loaded?.outcome as? Identifier.Companion.Outcome.Ready)?.identifier
 
     /**
-     * The tree the saved list is read against. Null only while the asset is still loading.
-     *
-     * v0.7.1 crashed on launch for anyone holding a single record because this was
-     * `if (live) identifier.taxonomy else Demo.taxonomy` — and `live` requires an
-     * identification to have already happened, so on every cold start the home screen was
-     * handed a nineteen-node stand-in and asked to look up real taxa in it. `Taxonomy.node`
-     * throws. There is no demo fallback here now, and there must never be one again: the demo
-     * exists to give the *result* screen something to show, and the list is not the result
-     * screen.
+     * Null only while the files are being read. Never a stand-in: §36 is what happened when a
+     * screen that reads real sightings could reach a made-up tree.
      */
-    //
-    // Wider than the camera's: everything the microphone can name and everything Denmark has
-    // is in it too, because all three can be on the list (§97). And it no longer waits for the
-    // model, which the list has never needed.
-    val listTaxonomy by produceState<Taxonomy?>(initialValue = null) {
+    val book by produceState<Book?>(initialValue = null) {
         value = withContext(Dispatchers.IO) {
-            runCatching {
-                val heard = runCatching {
-                    TaxonomyAssets.loadTaxonomy(context, Listener.TAXONOMY_ASSET)
-                }.getOrNull()
-                Names.merge(listOfNotNull(vision.value, heard), checklistAssets.checklist)
-            }.getOrElse { runCatching { vision.value }.getOrNull() }
-        }
-    }
-
-    /** Over whatever is on screen. A snackbar sits behind an open sheet, where nobody sees it. */
-    fun couldNotSave() {
-        Toast.makeText(
-            context,
-            "That could not be saved. The phone may be out of space. Nothing was changed.",
-            Toast.LENGTH_LONG,
-        ).show()
-    }
-
-    val addPhotoToRecord = rememberLauncherForActivityResult(PickPhotos()) { uris ->
-        val id = addingPhotoTo
-        addingPhotoTo = null
-        val room = MAX_PHOTOS - (records.firstOrNull { it.id == id }?.photoPaths?.size ?: MAX_PHOTOS)
-        if (uris.isNotEmpty() && id != null) scope.launch {
-            // Only as many as fit. The rest used to be written to disk and then forgotten.
-            val paths = withContext(Dispatchers.IO) {
-                store.savePhotos(
-                    uris.take(room.coerceAtLeast(0))
-                        .mapNotNull { runCatching { decodeSoftware(context, it) }.getOrNull() }
-                )
-            }
-            if (paths.isNotEmpty()) {
-                if (store.edit(id) { it.copy(photoPaths = it.photoPaths + paths) }) {
-                    suggestion = null
-                    store.records.value.firstOrNull { it.id == id }?.let { updated ->
-                        reIdentify(identifier, updated) { suggestion = it }
-                    }
-                } else {
-                    store.deleteFiles(paths)
-                    couldNotSave()
-                }
-            }
-            if (paths.size < uris.size) {
-                Toast.makeText(
-                    context,
-                    if (uris.size > room) "A sighting holds $MAX_PHOTOS photos, so ${paths.size} of ${uris.size} were added."
-                    else "${uris.size - paths.size} of those photos could not be added.",
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
-        }
-    }
-
-
-    val live = identifier != null && leafProbabilities != null
-    val answerTaxonomy = if (live) identifier!!.taxonomy else Demo.taxonomy
-    val probabilities = if (live) leafProbabilities!! else Demo.cases[caseIndex].probabilities
-
-    val certaintyTable = loaded?.meta?.certainty ?: CertaintyTable.EMPTY
-    val targeted = Certainties.rollup(answerTaxonomy, probabilities, certaintyTable, target)
-    val rollup = targeted.result
-    val threshold = targeted.certainty.threshold
-    val answer = Presentation.present(answerTaxonomy, rollup)
-
-    // On the list, under this name, with these photographs. Anything else is still to be kept.
-    val kept = held?.let {
-        it.taxonId == (picked?.taxonId ?: answer.taxonId) && it.photos == shots.size
-    } ?: false
-
-    // The contenders a hedge can hand back. Built from the full probability vector rather than
-    // the top-five candidate list, so a genus holding one of the top five still gets to ask.
-    val choices = remember(rollup, answerTaxonomy) {
-        LifeList.choices(answerTaxonomy, probabilities, rollup.taxonId).map { candidate ->
-            val node = answerTaxonomy.node(candidate.taxonId)
-            val confidence = Presentation.confidence(candidate.probability)
-            Choice(
-                taxonId = candidate.taxonId,
-                name = Presentation.styleName(node.scientificName, node.rank).annotated(),
-                vernacular = node.vernacularEn,
-                percent = confidence.percent,
-                fraction = confidence.barFraction,
-                photo = references.photo(candidate.taxonId),
+            val better = names.value
+            val list = ChecklistAssets(context).checklist.renamed(better.english)
+            val audio = runCatching {
+                TaxonomyAssets.loadTaxonomy(context, Listener.TAXONOMY_ASSET)
+            }.getOrNull()
+            Book(
+                taxonomy = Names.merge(listOfNotNull(vision.value, audio), list).renamed(better.english),
+                checklist = list,
+                names = better,
+                hears = audio?.let { a -> a.nodes.values.filter { it.leafIndex != null }.map { it.taxonId }.toSet() }.orEmpty(),
             )
         }
     }
+    LaunchedEffect(book) { withContext(Dispatchers.Default) { book?.finder } }
+    fun title(taxonId: Int) = book?.title(taxonId) ?: "It"
 
-    /** Run the model, and use the answer only if nothing has moved on since. */
-    fun runModel(model: Identifier) {
-        val mine = attempt
-        val bitmaps = shots.map { it.bitmap }
-        scope.launch {
-            val answered = withContext(Dispatchers.Default) {
-                runCatching { model.identify(bitmaps) }
-            }
-            if (mine != attempt || screen != Screen.THINKING) return@launch
-            answered.fold(
-                onSuccess = { leafProbabilities = it },
-                onFailure = { failure = "${it::class.simpleName}: ${it.message}" },
-            )
-            screen = Screen.RESULT
+    /** The page about a taxon, whatever rank it is. */
+    fun pageOf(taxonId: Int): Place? {
+        val it = book ?: return null
+        if (it.isSpecies(taxonId)) return Place.Species(taxonId)
+        Sections.at(taxonId)?.let { (group, section) -> return Place.Branch(group, section?.key) }
+        if (it.tree.family(taxonId) != null) return Place.Family(taxonId)
+        for (above in it.taxonomy.lineage(taxonId).asReversed()) {
+            if (it.tree.family(above) != null) return Place.Family(above, it.scientific(taxonId).orEmpty())
+            Sections.at(above)?.let { (group, section) -> return Place.Branch(group, section?.key) }
         }
+        return null
     }
 
-    // One place that starts an identification: whichever arrives last of the photograph and the
-    // model. A photograph taken before the model was ready used to be shown the demo answer.
-    LaunchedEffect(attempt, loaded) {
-        if (screen != Screen.THINKING) return@LaunchedEffect
-        val ready = loaded ?: return@LaunchedEffect
-        val model = (ready.outcome as? Identifier.Companion.Outcome.Ready)?.identifier
-        if (model != null && shots.isNotEmpty()) {
-            runModel(model)
-        } else {
-            // No model in this build: still show the demo answer, but not instantly, or the
-            // shutter appears not to have done anything at all.
-            val mine = attempt
-            delay(700)
-            if (mine == attempt && screen == Screen.THINKING) screen = Screen.RESULT
-        }
-    }
-
-    fun identify(next: List<Shot>, justTaken: Boolean = false) {
-        shots = next
-        fromCamera = justTaken
-        answers = emptyMap()
-        leafProbabilities = null
-        failure = null
-        picked = null
-        screen = Screen.THINKING
-        attempt++
-    }
-
-    /** Nothing in hand: the next photograph is a new sighting. */
-    fun fresh() {
-        attempt++
-        shots = emptyList()
-        held = null
-        leafProbabilities = null
-        failure = null
-        picked = null
-    }
-
-    fun took(taken: List<Shot>) {
-        if (taken.isEmpty()) {
-            // Only a build with no model at all has an example to show. Anywhere else this is a
-            // camera that was not ready, and an invented answer is the last thing to offer.
-            if (loaded?.outcome is Identifier.Companion.Outcome.NotBundled) {
-                identify(shots)
-            } else {
-                Toast.makeText(
-                    context, "No photo was taken. Try once more.", Toast.LENGTH_SHORT,
-                ).show()
-            }
-            return
-        }
-        // Straight to the camera roll, before anything else can go wrong. Losing a photograph
-        // by backing out of the wrong screen is not a trade-off anyone agreed to.
-        val shot = taken.filter { it.evidence.fromCamera }
-        if (shot.isNotEmpty()) {
-            thread { shot.forEach { Gallery.save(context, it.bitmap) } }
-        }
-        identify((shots + taken).take(MAX_PHOTOS), justTaken = shot.isNotEmpty())
-    }
-
-    // Straight from the home screen into an identification, skipping the camera entirely.
-    // Same contract as the capture screen's picker: several images, one sighting. Declared
-    // after `took` because that is what it calls, and a local function does not exist above
-    // its own declaration.
-    //
-    // Decoding runs off the main thread: six full-resolution photographs is a visible stall
-    // on the frame that should be drawing the transition into the thinking screen.
-    val pickForNewRecord = rememberLauncherForActivityResult(PickPhotos()) { uris: List<Uri> ->
-        if (uris.isNotEmpty()) {
-            scope.launch {
-                took(withContext(Dispatchers.IO) { uris.mapNotNull { shotFrom(context, it) } })
-            }
-        }
-    }
-
-    // Both location permissions in one request rather than two launchers firing together: a
-    // second dialog raised while the first is up is simply dropped. Declining either costs a
-    // field on the record, never a sighting.
-    //
-    // Declared after `pickForNewRecord` because it finishes by opening it: the gallery button
-    // has to ask *before* the picker rather than on the way into the camera it never visits,
-    // and a dialog the user answers should hand them straight on to what they were doing.
-    var pickAfterPermissions by remember { mutableStateOf(false) }
-
-    val askWhere = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        if (pickAfterPermissions) {
-            pickAfterPermissions = false
-            pickForNewRecord.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
-        }
-    }
-
-    var menu by remember { mutableStateOf(false) }
-    var copying by remember { mutableStateOf(false) }
-
-    /** Every photograph is copied, so this can take a while, and says how it went either way. */
-    fun copyList(doing: String, failed: String, work: () -> String) {
-        copying = true
-        scope.launch {
-            val note = launch {
-                snackbar.showSnackbar(doing, duration = SnackbarDuration.Indefinite)
-            }
-            val result = withContext(Dispatchers.IO) { runCatching(work) }
-            note.cancel()
-            copying = false
-            snackbar.showSnackbar(
-                result.getOrElse { "$failed ${it.message ?: it::class.simpleName}." },
-                duration = SnackbarDuration.Long,
-                withDismissAction = true,
-            )
-        }
-    }
-
-    val backUpTo = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip")
-    ) { to ->
-        val tree = listTaxonomy
-        if (to != null && tree != null) {
-            copyList("Backing up. Keep the app open.", "The backup did not finish:") {
-                Backup.write(context, store, tree, to)
-            }
-        }
-    }
-
-    val restoreFrom = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { from ->
-        if (from != null) {
-            copyList("Restoring. Keep the app open.", "Nothing was restored:") {
-                Backup.read(context, store, from)
-            }
-        }
-    }
-
-    fun startOver() {
-        screen = Screen.HOME
-        fresh()
-        caseIndex = (caseIndex + 1) % Demo.cases.size
-    }
-
-    // Back, in the order a person means it. Un-picking a species used to throw the whole
-    // identification away and land on the home screen, so the photograph had to be taken again.
-    BackHandler(enabled = screen != Screen.HOME) {
-        when {
-            screen == Screen.RESULT && picked != null -> picked = null
-            screen == Screen.RESULT || screen == Screen.THINKING -> startOver()
-            screen == Screen.LISTEN -> { recorder.stop(); screen = Screen.HOME }
-            screen == Screen.CAPTURE && photos.isNotEmpty() -> screen = Screen.RESULT
-            else -> { screen = Screen.HOME; group = null }
-        }
-    }
-
-    // Asked while the user is already granting the camera, not after the first sighting is
-    // ready to be saved — which was too late for the record that prompted it.
-    LaunchedEffect(screen) {
-        if (screen != Screen.CAPTURE) return@LaunchedEffect
-        val wanted = missingLocationPermissions(context)
-        if (wanted.isNotEmpty()) askWhere.launch(wanted)
-    }
-
-    val askMicrophone = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> micGranted = granted }
+    // -- where ----------------------------------------------------------------------------
 
     /**
      * Fill in where a sighting was, once it is already saved.
@@ -608,8 +310,8 @@ fun App() {
             val latitude = at?.first ?: fix!!.latitude
             val longitude = at?.second ?: fix!!.longitude
             val place = Where.describe(context, latitude, longitude)
-            store.edit(id) {
-                if (it.latitude != null) it else it.copy(
+            store.editAnywhere(id) {
+                if (it.latitude != null && at == null) it else it.copy(
                     latitude = latitude,
                     longitude = longitude,
                     place = it.place ?: place,
@@ -619,61 +321,423 @@ fun App() {
         }
     }
 
+    val allowWhere = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
+        askingWhere?.let { if (yes) locate(it, null) }
+        askingWhere = null
+    }
+
+    /** The phone's position, for something seen just now. Asks for permission once, afterwards. */
+    fun locateNow(id: String) {
+        if (Where.granted(context)) locate(id, null)
+        else if (!Prefs.askedWhere(context)) { Prefs.setAskedWhere(context); askingWhere = id }
+    }
+
+    // -- the photograph in hand -----------------------------------------------------------
+
+    /** The accuracy asked for. The threshold is worked out from it, per group (spec §4.4). */
+    var target by remember { mutableFloatStateOf(Prefs.target(context)) }
+    var shots by remember { mutableStateOf<List<Shot>>(emptyList()) }
+    /** How many of [shots] are on disk, or on their way there. */
+    var stored by remember { mutableIntStateOf(0) }
+    var saving by remember { mutableStateOf<Job?>(null) }
+    var sightingId by remember { mutableStateOf<String?>(null) }
+    /** Goes up with every identification, so a slow answer cannot land on a newer photograph. */
+    var attempt by remember { mutableIntStateOf(0) }
+    var leafProbabilities by remember { mutableStateOf<FloatArray?>(null) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var named by remember { mutableStateOf<Int?>(null) }
+    var reason by remember { mutableStateOf<String?>(null) }
+    /** Whether it may still be in front of you. A second photograph beats a question (§95). */
+    var fresh by remember { mutableStateOf(false) }
+    var answers by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    /** The rest of a handful from the gallery that turned out to be different things. */
+    var queue by remember { mutableStateOf<List<String>>(emptyList()) }
+    var sorting by remember { mutableStateOf<List<Shot>?>(null) }
+
+    val certaintyTable = loaded?.meta?.certainty ?: CertaintyTable.EMPTY
+    val modelTaxonomy = identifier?.taxonomy
+    val judged = remember(leafProbabilities, modelTaxonomy, target, certaintyTable, answers) {
+        val given = leafProbabilities
+        if (given == null || modelTaxonomy == null) null
+        else judge(modelTaxonomy, given, certaintyTable, target, characters::forLineage, answers)
+    }
+    val answer = judged?.answer
+    val guide = judged?.guide
+    val outcome = judged?.outcome(stillThere = fresh) ?: Outcome(
+        null,
+        problem = failure?.let { "The model stopped before it finished. Your photo is safe, so name it yourself or try again." }
+            ?: when (loaded?.outcome) {
+                is Identifier.Companion.Outcome.NotBundled ->
+                    "This build has no photo model in it. Your photo is safe, so name it yourself."
+                is Identifier.Companion.Outcome.Failed ->
+                    "The photo model would not open. Your photo is safe, so name it yourself. Closing the app and opening it again may help."
+                else -> "Your photo is safe. Name it yourself, or try again."
+            },
+    )
+    val shown = named ?: answer?.taxonId?.takeIf { it != 0 }
+    val inHand = sightingId?.let { id -> records.firstOrNull { it.id == id } ?: drafts.firstOrNull { it.record.id == id }?.record }
+    val onList = sightingId != null && records.any { it.id == sightingId }
+    val kept = onList && inHand?.taxonId == shown
+
+    /** Nothing in hand: the next photograph is a new sighting. */
+    fun letGo() {
+        attempt++
+        shots = emptyList(); stored = 0; saving = null; sightingId = null
+        leafProbabilities = null; failure = null; named = null; reason = null; answers = emptyMap()
+    }
+
     /**
-     * Run a session on a background thread.
+     * On to the disk, before anything has looked at it.
      *
-     * Every window is scored and identified as it arrives, so the list grows while the bird is
-     * still singing. A species already on the list is *updated* rather than repeated when a
-     * later window hears it better — a blackbird singing for two minutes is one record, not
-     * twenty-four, and the best window is the one worth keeping.
+     * A new sighting starts as "not kept yet". Another photograph of one already on the list
+     * goes straight on it. Either way, leaving any screen after this loses nothing.
      */
-    /**
-     * Put a sighting on the list, and find out where it was afterwards.
-     *
-     * The location is filled in on a background thread rather than waited for: a fix takes up
-     * to 2.5 s and the record should land the instant the button is pressed. DEVICE, not PHOTO
-     * — the phone knows where it is, and for something seen or heard a moment ago that is the
-     * same place. A photograph is the case where those two can differ by three days and a
-     * sofa (§34).
-     */
-    fun keep(
-        taxonId: Int,
-        determinedBy: Determiner,
-        confidence: Float?,
-        threshold: Float,
-        clipPath: String? = null,
-        modelVersion: String = "none",
-    ): String? {
+    fun saveShots() {
+        val id = sightingId ?: return
+        val new = shots.drop(stored)
+        if (new.isEmpty()) return
+        stored = shots.size
+        val facts = Sighting.of(shots.map { it.evidence }, System.currentTimeMillis())
+        val before = saving
+        saving = scope.launch {
+            before?.join()
+            val paths = withContext(Dispatchers.IO) { store.savePhotos(new.map { it.bitmap }) }
+            val existing = store.find(id) != null
+            val ok = if (existing) store.editAnywhere(id) { it.copy(photoPaths = it.photoPaths + paths) }
+            else store.drafts.put(
+                Record(
+                    id = id, taxonId = 0, observedAt = facts.observedAt, photoPaths = paths,
+                    threshold = 0f, modelVersion = "none", determinedBy = Determiner.MODEL,
+                )
+            )
+            if (!ok) { store.deleteFiles(paths); couldNotSave(); return@launch }
+            if (paths.size < new.size) say("${new.size - paths.size} of the photos could not be saved.")
+            if (!existing) {
+                val at = facts.latitude?.let { lat -> facts.longitude?.let { lat to it } }
+                if (at != null || facts.askPhone) locate(id, at)
+                if (!facts.dated) say("That photo has no date, so it is under today.")
+            }
+        }
+    }
+
+    // What the model said goes on the draft as well, so the list of them can say "maybe a wasp".
+    LaunchedEffect(judged?.first, sightingId) {
+        val id = sightingId ?: return@LaunchedEffect
+        val result = judged?.first ?: return@LaunchedEffect
+        saving?.join()
+        store.drafts.edit(id) {
+            if (it.determinedBy == Determiner.USER) it else it.copy(
+                taxonId = result.result.taxonId,
+                confidence = result.result.probability.takeIf { result.result.taxonId != 0 },
+                threshold = result.certainty.threshold,
+                modelVersion = loaded?.meta?.version ?: "unknown",
+            )
+        }
+    }
+
+    fun finishThinking() {
+        stack = stack.map { if (it.place == Place.Thinking) Entry(Place.Result, nextKey++) else it }
+    }
+
+    // One place that starts an identification: whichever arrives last of the photograph and the
+    // model.
+    LaunchedEffect(attempt, loaded) {
+        if (stack.none { it.place == Place.Thinking }) return@LaunchedEffect
+        val ready = loaded ?: return@LaunchedEffect
+        val model = (ready.outcome as? Identifier.Companion.Outcome.Ready)?.identifier
+        if (model == null || shots.isEmpty()) {
+            // Not instantly, or the shutter appears not to have done anything at all.
+            delay(400)
+            finishThinking()
+            return@LaunchedEffect
+        }
+        val mine = attempt
+        val bitmaps = shots.map { it.bitmap }
+        scope.launch {
+            val result = withContext(Dispatchers.Default) { runCatching { model.identify(bitmaps) } }
+            if (mine != attempt) return@launch
+            result.fold({ leafProbabilities = it }, { failure = "${it::class.simpleName}: ${it.message}" })
+            finishThinking()
+        }
+    }
+
+    fun identify(next: List<Shot>, justTaken: Boolean) {
+        shots = next
+        fresh = justTaken
+        answers = emptyMap(); leafProbabilities = null; failure = null; named = null; reason = null
+        sightingId = sightingId ?: store.newId()
+        saveShots()
+        work(Place.Thinking)
+        attempt++
+    }
+
+    fun took(taken: List<Shot>) {
+        if (taken.isEmpty()) { say("No photo was taken. Try once more."); return }
+        identify((shots + taken).take(MAX_PHOTOS), justTaken = taken.any { it.evidence.fromCamera })
+    }
+
+    /** Photographs with nothing asked about them yet, put by as one sighting. */
+    fun stash(some: List<Shot>): String {
         val id = store.newId()
-        val saved = store.add(
+        val facts = Sighting.of(some.map { it.evidence }, System.currentTimeMillis())
+        scope.launch {
+            val paths = withContext(Dispatchers.IO) { store.savePhotos(some.map { it.bitmap }) }
+            val ok = store.drafts.put(
+                Record(
+                    id = id, taxonId = 0, observedAt = facts.observedAt, photoPaths = paths,
+                    threshold = 0f, modelVersion = "none", determinedBy = Determiner.MODEL,
+                )
+            )
+            if (!ok) { store.deleteFiles(paths); couldNotSave(); return@launch }
+            val at = facts.latitude?.let { lat -> facts.longitude?.let { lat to it } }
+            if (at != null || facts.askPhone) locate(id, at)
+        }
+        return id
+    }
+
+    fun discard(id: String) {
+        val wait = saving
+        scope.launch {
+            wait?.join()
+            if (store.discardDraft(id)) say("Discarded", "Undo" to { store.restoreDeleted(id) }) else couldNotSave()
+        }
+    }
+
+    /** Out of the photograph in hand. It waits under "not kept yet" unless it is on the list. */
+    fun leaveWork() {
+        val id = sightingId
+        val waiting = !onList && shots.isNotEmpty()
+        dropWhileTop { it.isWork }
+        letGo()
+        if (waiting && id != null) say("Saved in Not kept yet", "Discard" to { discard(id) })
+    }
+
+    /** Put what is in hand on the list, or change what it is there as. */
+    fun keepInHand(taxonId: Int, byYou: Boolean, note: String? = null) {
+        val id = sightingId ?: return
+        // What the model itself said. An answer you gave moved the numbers, so the outcome is
+        // yours and what the model said without you is kept beside it (§20).
+        val model = judged?.first?.result?.takeIf { it.taxonId != 0 }
+        val yours = byYou || (model != null && model.taxonId != taxonId)
+        val why = reason ?: guide?.let {
+            reason(Narrow.guideOf(it, 0).characters, answers, "")
+        }
+        val threshold = judged?.rolled?.certainty?.threshold ?: 0f
+        val version = if (judged != null) loaded?.meta?.version ?: "unknown" else "none"
+        fun decided(record: Record) = record.copy(
+            taxonId = taxonId,
+            threshold = threshold,
+            modelVersion = version,
+            determinedBy = if (yours) Determiner.USER else Determiner.MODEL,
+            refinedFrom = model?.taxonId?.takeIf { yours && it != taxonId },
+            confidence = model?.probability,
+            reason = why ?: record.reason,
+            notes = note?.let { n -> listOfNotNull(record.notes, n).joinToString("\n") } ?: record.notes,
+        )
+        named = taxonId.takeIf { yours }
+        val wait = saving
+        scope.launch {
+            wait?.join()
+            val draft = store.drafts.find(id)
+            val ok = if (draft != null) store.keep(decided(draft)) else store.edit(id, ::decided)
+            if (!ok || store.records.value.none { it.id == id }) couldNotSave()
+        }
+    }
+
+    fun openDraft(record: Record) {
+        if (record.photoPaths.isEmpty()) { go(Place.Sighting(record.id)); return }
+        scope.launch {
+            val bitmaps = withContext(Dispatchers.IO) {
+                record.photoPaths.mapNotNull { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() }
+            }
+            if (bitmaps.isEmpty()) { go(Place.Sighting(record.id)); return@launch }
+            letGo()
+            sightingId = record.id
+            stored = bitmaps.size
+            identify(bitmaps.map { Shot(it, Evidence(record.observedAt, record.latitude, record.longitude)) }, false)
+        }
+    }
+
+    // -- a sighting that already exists ---------------------------------------------------
+
+    var suggestion by remember { mutableStateOf<Suggestion?>(null) }
+
+    /**
+     * Ask again now that there is more to go on, and offer what it says.
+     *
+     * Of your own determinations too. "Updating a sighting with a new photograph" is exactly
+     * when somebody wants a second opinion, and an offer can be declined.
+     */
+    fun askAgain(id: String) {
+        val model = identifier ?: return
+        val record = store.find(id) ?: return
+        scope.launch {
+            val offer = withContext(Dispatchers.Default) {
+                runCatching {
+                    val bitmaps = record.photoPaths.mapNotNull { BitmapFactory.decodeFile(it) }
+                    if (bitmaps.isEmpty()) return@runCatching null
+                    val again = Certainties.rollup(model.taxonomy, model.identify(bitmaps), certaintyTable, target)
+                    val to = again.result.taxonId
+                    val tree = book?.taxonomy ?: return@runCatching null
+                    // Nothing new in "a wasp" for something already down as a German wasp.
+                    if (to == 0 || to !in tree || (record.taxonId in tree && tree.isAncestorOrSelf(to, record.taxonId))) null
+                    else Suggestion(
+                        id, to, title(to), Presentation.confidence(again.result.probability).percent,
+                        again.result.probability, again.certainty.threshold, loaded?.meta?.version ?: "unknown",
+                    )
+                }.getOrNull()
+            }
+            if (offer != null) suggestion = offer
+        }
+    }
+
+    fun addPhotos(id: String, new: List<Shot>, lost: Int = 0) {
+        val record = store.find(id) ?: return
+        val room = (MAX_PHOTOS - record.photoPaths.size).coerceAtLeast(0)
+        val fits = new.take(room)
+        scope.launch {
+            val paths = withContext(Dispatchers.IO) { store.savePhotos(fits.map { it.bitmap }) }
+            if (paths.isEmpty()) { couldNotSave(); return@launch }
+            if (!store.editAnywhere(id) { it.copy(photoPaths = it.photoPaths + paths) }) {
+                store.deleteFiles(paths); couldNotSave(); return@launch
+            }
+            // A photograph knows where it was taken better than the phone knew where it was.
+            val facts = Sighting.of(fits.map { it.evidence }, System.currentTimeMillis())
+            val at = facts.latitude?.let { lat -> facts.longitude?.let { lat to it } }
+            if (at != null && record.locationSource != LocationSource.PHOTO) locate(id, at)
+            say(
+                when {
+                    new.size > room -> "A sighting holds $MAX_PHOTOS photos, so ${paths.size} of ${new.size} were added."
+                    lost > 0 -> "$lost of those photos could not be opened."
+                    paths.size == 1 -> "Photo added"
+                    else -> "${paths.size} photos added"
+                }
+            )
+            suggestion = null
+            askAgain(id)
+        }
+    }
+
+    var addingTo by remember { mutableStateOf<String?>(null) }
+    val pickForExisting = rememberLauncherForActivityResult(PickPhotos()) { uris: List<Uri> ->
+        val id = addingTo
+        addingTo = null
+        if (id != null && uris.isNotEmpty()) scope.launch {
+            val chosen = withContext(Dispatchers.IO) { uris.mapNotNull { shotFrom(context, it) } }
+            addPhotos(id, chosen, lost = uris.size - chosen.size)
+        }
+    }
+    val askForPhotos = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        pickForExisting.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+    fun galleryFor(id: String) {
+        addingTo = id
+        // Asked *before* the picker, or the photographs arrive with their location removed (§56).
+        val wanted = missingLocationPermissions(context)
+        if (wanted.isEmpty()) pickForExisting.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        else askForPhotos.launch(wanted)
+    }
+
+    fun rename(id: String, taxonId: Int, why: String? = null) {
+        val tree = book?.taxonomy ?: return
+        val before = store.find(id) ?: return
+        if (before.taxonId == taxonId && why == null) return
+        val ok = store.editAnywhere(id) { record ->
+            when {
+                taxonId == record.taxonId -> record.copy(determinedBy = Determiner.USER, reason = why ?: record.reason)
+                // Back to what the app said, which makes it the app's again.
+                taxonId == record.refinedFrom -> record.copy(
+                    taxonId = taxonId, refinedFrom = null, reason = null,
+                    determinedBy = if (record.confidence != null) Determiner.MODEL else Determiner.USER,
+                )
+                record.taxonId == 0 -> record.copy(taxonId = taxonId, determinedBy = Determiner.USER, reason = why)
+                else -> LifeList.correct(tree, record, taxonId, Determiner.USER).copy(reason = why ?: record.reason)
+            }
+        }
+        if (!ok) { couldNotSave(); return }
+        suggestion = null
+        say("Now ${title(taxonId)}", "Undo" to { store.editAnywhere(id) { before.copy(photoPaths = it.photoPaths, notes = it.notes) } })
+    }
+
+    /** Straight on to the list, under a name of yours. */
+    fun log(taxonId: Int, note: String? = null, clip: String? = null): String? {
+        val id = store.newId()
+        val ok = store.add(
             Record(
-                id = id,
-                taxonId = taxonId,
-                observedAt = System.currentTimeMillis(),
-                photoPaths = emptyList(),
-                threshold = threshold,
-                modelVersion = modelVersion,
-                determinedBy = determinedBy,
-                confidence = confidence,
-                clipPath = clipPath,
+                id = id, taxonId = taxonId, observedAt = System.currentTimeMillis(),
+                threshold = 0f, modelVersion = "none", determinedBy = Determiner.USER,
+                notes = note, clipPath = clip,
             )
         )
-        if (!saved) {
-            couldNotSave()
-            return null
-        }
-        locate(id, null)
+        if (!ok) { couldNotSave(); return null }
+        locateNow(id)
+        say(
+            "${title(taxonId)} added",
+            "Undo" to { store.delete(id) }, "Open" to { go(Place.Sighting(id)) },
+        )
         return id
+    }
+
+    // -- listening ------------------------------------------------------------------------
+
+    var listening by remember { mutableStateOf(false) }
+    var heard by remember { mutableStateOf<List<Heard>>(emptyList()) }
+    /** The sighting each bird became, so looking at one twice does not make two. */
+    var lookedAt by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+    var listenedFor by remember { mutableFloatStateOf(0f) }
+    var listenNote by remember { mutableStateOf<String?>(null) }
+    var micGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var micRefused by remember { mutableStateOf(false) }
+    val recorder = remember { Recorder() }
+    // The picture of the sound outlives a session, so the last ten seconds are still on screen
+    // after "Stop": just after is the moment you most want to look at what was there.
+    val spectrogram = remember { SpectrogramState() }
+    val spectrograph = remember { Spectrograph(sampleRate = Listener.SAMPLE_RATE) }
+    // The stretch of the session the app has decided not to trust, because the phone was
+    // making the noise. Seconds since the session started, the same clock the windows use.
+    var mutedFromS by remember { mutableFloatStateOf(0f) }
+    var mutedToS by remember { mutableFloatStateOf(0f) }
+    /** The best classes that never cleared the detection floor, for when nothing does. */
+    var nearest by remember { mutableStateOf<List<Listener.Scored>>(emptyList()) }
+    /** The last minute of everything the microphone delivered, to send to somebody (§94). */
+    val tape = remember { java.util.ArrayDeque<FloatArray>() }
+    var taped by remember { mutableIntStateOf(0) }
+    /** Clips written this session, so the ones no sighting used can be cleared away. */
+    val sessionClips = remember { java.util.Collections.synchronizedList(mutableListOf<String>()) }
+    var listener by remember { mutableStateOf<Listener?>(null) }
+    val audioModel = remember(listener) {
+        if (listener == null) "BirdNET"
+        else runCatching { AudioAssets.modelName(context) }.getOrDefault("BirdNET")
+    }
+    val askMicrophone = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { yes -> micGranted = yes; micRefused = !yes }
+
+    fun recorded(seconds: Int = TAPE_SECONDS): FloatArray {
+        val whole = synchronized(tape) {
+            FloatArray(tape.sumOf { it.size }).also { out ->
+                var at = 0
+                tape.forEach { it.copyInto(out, at); at += it.size }
+            }
+        }
+        val wanted = seconds * Listener.SAMPLE_RATE
+        return if (whole.size <= wanted) whole else whole.copyOfRange(whole.size - wanted, whole.size)
     }
 
     fun startListening() {
         val model = listener ?: run {
-            listenNote = "The audio model is not in this build."
+            listenNote = "The sound model is not in this build."
             return
         }
         store.discardClips(synchronized(sessionClips) { sessionClips.toList() })
         sessionClips.clear()
         heard = emptyList()
+        lookedAt = emptyMap()
         listenedFor = 0f
         listening = true
         listenNote = null
@@ -682,7 +746,7 @@ fun App() {
         mutedFromS = 0f
         mutedToS = 0f
         nearest = emptyList()
-        tape.clear()
+        synchronized(tape) { tape.clear() }
         taped = 0
         thread {
             runCatching {
@@ -752,6 +816,55 @@ fun App() {
         }
     }
 
+    /** One thing heard, as a sighting that is not on the list yet. */
+    fun draftOf(entry: Heard): String {
+        lookedAt[entry.taxonId]?.let { if (store.find(it) != null) return it }
+        val id = store.newId()
+        if (!store.drafts.put(
+                Record(
+                    id = id, taxonId = entry.taxonId, observedAt = System.currentTimeMillis(),
+                    threshold = entry.threshold, modelVersion = audioModel,
+                    determinedBy = Determiner.MODEL, confidence = entry.probability, clipPath = entry.clipPath,
+                )
+            )
+        ) couldNotSave()
+        lookedAt = lookedAt + (entry.taxonId to id)
+        locateNow(id)
+        return id
+    }
+
+    fun keepHeard(entry: Heard) {
+        val id = draftOf(entry)
+        val draft = store.drafts.find(id) ?: return
+        if (!store.keep(draft)) { couldNotSave(); return }
+        heard = heard.map { if (it.taxonId == entry.taxonId) it.copy(saved = true) else it }
+        say(
+            "${entry.name} added",
+            "Undo" to {
+                store.delete(id)
+                heard = heard.map { if (it.taxonId == entry.taxonId) it.copy(saved = false) else it }
+            },
+        )
+    }
+
+    /** Nothing worth a decision is lost by leaving, sure or not. */
+    fun leaveListening() {
+        recorder.stop()
+        val attaching = (here as? Place.Listen)?.id != null
+        pop()
+        if (attaching) return
+        val waiting = heard.filter {
+            !it.saved && (it.confidence != null || it.probability >= WORTH_KEEPING) &&
+                records.none { r -> r.id == lookedAt[it.taxonId] }
+        }
+        val ids = waiting.map { draftOf(it) }
+        heard = emptyList()
+        if (ids.isNotEmpty()) say(
+            "${ids.size} heard, saved in Not kept yet",
+            "Discard" to { ids.forEach { store.discardDraft(it) } },
+        )
+    }
+
     // A phone lying in the grass listening is not being touched, and the display timing out
     // takes the microphone with it.
     val view = LocalView.current
@@ -762,668 +875,508 @@ fun App() {
 
     // Opened when the screen is first visited, not at launch: mapping 149 MB for a feature
     // nobody has opened is a second of cold start spent on nothing.
-    LaunchedEffect(screen) {
-        if (screen != Screen.LISTEN || listener != null) return@LaunchedEffect
+    LaunchedEffect(here is Place.Listen) {
+        if (here !is Place.Listen || listener != null) return@LaunchedEffect
         thread {
-            when (val outcome = Listener.openOrReport(context)) {
-                is Listener.Companion.Outcome.Ready -> listener = outcome.listener
+            when (val opened = Listener.openOrReport(context)) {
+                is Listener.Companion.Outcome.Ready -> listener = opened.listener
                 is Listener.Companion.Outcome.NotBundled ->
-                    listenNote = "This build does not carry the audio model."
+                    listenNote = "This build does not carry the sound model."
                 is Listener.Companion.Outcome.Failed ->
-                    listenNote = "The audio model would not open — ${outcome.reason}"
+                    listenNote = "The sound model would not open: ${opened.reason}"
             }
         }
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            when (screen) {
-                Screen.HOME -> TopAppBar(
-                    // The version rides next to the title because the only way to install this
-                    // app is to sideload an APK, and "I don't see any difference" is otherwise
-                    // impossible to tell apart from "I am still on last week's build".
-                    title = {
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text("Life List", style = MaterialTheme.typography.titleLarge)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                BuildConfig.VERSION_NAME,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.padding(bottom = 3.dp),
+    // Both location permissions in one request rather than two launchers firing together: a
+    // second dialog raised while the first is up is simply dropped. Asked on the way into the
+    // camera, because after the first sighting is too late for the one that prompted it.
+    val askBoth = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    LaunchedEffect(here is Place.Capture) {
+        if (here !is Place.Capture) return@LaunchedEffect
+        val wanted = missingLocationPermissions(context)
+        if (wanted.isNotEmpty()) { Prefs.setAskedWhere(context); askBoth.launch(wanted) }
+    }
+
+    // -- the list, somewhere else ---------------------------------------------------------
+
+    var copying by remember { mutableStateOf(false) }
+
+    /** Every photograph is copied, so this can take a while, and says how it went either way. */
+    fun copyList(doing: String, failed: String, work: () -> String) {
+        copying = true
+        say(doing)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching(work) }
+            copying = false
+            say(result.getOrElse { "$failed ${it.message ?: it::class.simpleName}." }, "OK" to {})
+        }
+    }
+    val backUpTo = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { to ->
+        val it = book
+        if (to != null && it != null) copyList("Backing up. Keep the app open.", "The backup did not finish:") {
+            Backup.write(context, store, it.taxonomy, to)
+        }
+    }
+    val restoreFrom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from ->
+        if (from != null) copyList("Restoring. Keep the app open.", "Nothing was restored:") {
+            Backup.read(context, store, from)
+        }
+    }
+
+    // -- back -----------------------------------------------------------------------------
+
+    fun back() {
+        when (here) {
+            is Place.Listen -> leaveListening()
+            Place.Thinking -> leaveWork()
+            // Un-naming first: a wrong tap in the search should cost one Back, not the photo.
+            Place.Result -> if (named != null && !onList) { named = null; reason = null } else leaveWork()
+            else -> pop()
+        }
+    }
+    BackHandler(enabled = stack.size > 1) { back() }
+
+    // Icons that can be seen against whatever is under them.
+    val window = (view.context as? ComponentActivity)?.window
+    SideEffect {
+        window?.let {
+            val bars = WindowCompat.getInsetsController(it, view)
+            bars.isAppearanceLightStatusBars = !here.darkTop
+            bars.isAppearanceLightNavigationBars = here != Place.Home && here !is Place.Capture
+        }
+    }
+
+    // -- drawing --------------------------------------------------------------------------
+
+    val about = remember {
+        About(
+            article = { wikipedia.article(it) },
+            redList = { redList.notable(it)?.words },
+            guide = { id -> book?.taxonomy?.takeIf { id in it }?.let { characters.forLineage(it.lineage(id)) } },
+            clip = { referenceAudio.clip(it) },
+            clipCredit = { referenceAudio.credit(it) },
+            larger = { id ->
+                withContext(Dispatchers.IO) {
+                    largePhotos.cached(id) ?: references.credit(id)?.let { credit ->
+                        credit.photo?.let { largePhotos.fetch(id, it, credit.ext ?: "jpeg") }
+                    }
+                }
+            },
+        )
+    }
+
+    CompositionLocalProvider(LocalPictures provides references) {
+        Box(Modifier.fillMaxSize().background(Color.White)) {
+            val it = book
+            if (it == null) Opening() else AnimatedContent(
+                targetState = stack.last(),
+                transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(90)) },
+                contentKey = { entry -> entry.key },
+                label = "page",
+            ) { entry ->
+                pages.SaveableStateProvider(entry.key) {
+                    when (val place = entry.place) {
+                        Place.Home -> HomeScreen(
+                            it, records, waiting = drafts.size, open = openDrawers,
+                            onOpen = { group -> openDrawers = if (group in openDrawers) openDrawers - group else openDrawers + group },
+                            go = { to -> if (to == Place.Capture()) letGo(); go(to) },
+                            onSettings = { settings = true },
+                        )
+
+                        is Place.Branch -> BranchScreen(it, place, records, ::go, ::home, ::pop)
+                        is Place.Family -> FamilyScreen(it, place, records, ::go, ::home, ::pop)
+
+                        is Place.Species -> SpeciesScreen(
+                            it, place.taxonId, records, about, clipPlayer.playing,
+                            onPlay = { path -> clipPlayer.toggle(path) },
+                            onOpenPhoto = { photo -> viewing = photo },
+                            onSaw = { log(place.taxonId) }, go = ::go, onBack = ::pop,
+                        )
+
+                        is Place.Find -> {
+                            val about_ = when (val why = place.why) {
+                                Why.Photo -> remember(answer, outcome) {
+                                    Suggestions(
+                                        guesses = answer?.candidates.orEmpty().filter { c -> c.taxonId > 0 }
+                                            .map { c -> c.taxonId to "${c.confidence.percent} likely" },
+                                        broader = answer?.taxonId?.takeIf { id -> id != 0 && id in it.taxonomy }
+                                            ?.let { id -> broader(it, id) }.orEmpty(),
+                                    )
+                                }
+                                is Why.Rename -> store.find(why.id)?.let { record ->
+                                    remember(record.taxonId, record.refinedFrom) { suggestionsFor(it, record) }
+                                } ?: Suggestions()
+                                else -> Suggestions()
+                            }
+                            FindScreen(
+                                it, place.why, records, about_,
+                                onPick = { id ->
+                                    when (val why = place.why) {
+                                        Why.Read -> pageOf(id)?.let(::go)
+                                        Why.Add -> { leaveNaming(); log(id) }
+                                        Why.Photo -> { named = id; reason = null; finishThinking(); leaveNaming() }
+                                        is Why.Heard -> { leaveNaming(); log(id, clip = why.clip) }
+                                        is Why.Rename -> { leaveNaming(); rename(why.id, id) }
+                                    }
+                                },
+                                onAdd = { id -> log(id) },
+                                onNoName = { typed -> go(Place.Lookalikes(place.why, typed)) },
+                                onBack = ::pop,
                             )
                         }
-                    },
-                    actions = {
-                        IconButton(onClick = { thresholdSheet = true }) {
-                            Icon(Icons.Outlined.Tune, contentDescription = "How sure before it commits")
-                        }
-                        Box {
-                            IconButton(onClick = { menu = true }) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = "Back up and restore")
-                            }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text("Back up my list")
-                                            Text(
-                                                Backup.last(context),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+                        is Place.Lookalikes -> LookalikesScreen(
+                            it, place.note,
+                            onKeep = { id, note ->
+                                leaveNaming()
+                                when (val why = place.why) {
+                                    Why.Photo -> { finishThinking(); keepInHand(id, byYou = true, note = note) }
+                                    is Why.Heard -> log(id, note, why.clip)
+                                    is Why.Rename -> rename(why.id, id)
+                                    else -> log(id, note)
+                                }
+                            },
+                            onBack = ::pop,
+                        )
+
+                        Place.Mine -> MineScreen(
+                            it, records, deleted, ::go,
+                            onRestore = { id -> if (store.restoreDeleted(id)) say("Brought back") else couldNotSave() },
+                            onBack = ::pop,
+                        )
+
+                        Place.Drafts -> DraftsScreen(it, drafts, ::openDraft, { record -> discard(record.id) }, ::pop)
+
+                        is Place.Sighting -> {
+                            val record = records.firstOrNull { r -> r.id == place.id }
+                                ?: drafts.firstOrNull { d -> d.record.id == place.id }?.record
+                            val draft = records.none { r -> r.id == place.id }
+                            if (record != null) SightingScreen(
+                                it, record, draft,
+                                suggestion = suggestion?.takeIf { s -> s.recordId == record.id },
+                                referenceClip = remember(record.taxonId) { referenceAudio.clip(record.taxonId) },
+                                playing = clipPlayer.playing,
+                                onPlay = { path -> clipPlayer.toggle(path) },
+                                onOpenPhoto = { photo -> viewing = photo },
+                                onEdit = { how -> if (!store.editAnywhere(record.id, how)) couldNotSave() },
+                                onUseSuggestion = {
+                                    suggestion?.let { offer ->
+                                        val was = record
+                                        suggestion = null
+                                        val ok = store.editAnywhere(record.id) { r ->
+                                            r.copy(
+                                                taxonId = offer.taxonId, confidence = offer.probability,
+                                                threshold = offer.threshold, modelVersion = offer.modelVersion,
+                                                // The model's own word, on better evidence. Its
+                                                // number and its name belong to each other.
+                                                determinedBy = Determiner.MODEL, refinedFrom = null,
                                             )
                                         }
-                                    },
-                                    enabled = listTaxonomy != null && !copying,
-                                    onClick = { menu = false; backUpTo.launch(Backup.fileName()) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Restore from a backup") },
-                                    enabled = !copying,
-                                    onClick = {
-                                        menu = false
-                                        // Not only zip: file managers disagree on what one is.
-                                        restoreFrom.launch(
-                                            arrayOf("application/zip", "application/octet-stream", "*/*")
-                                        )
-                                    },
-                                )
-                            }
+                                        if (ok) say("Now ${offer.name}", "Undo" to {
+                                            store.editAnywhere(was.id) { r -> was.copy(photoPaths = r.photoPaths, clipPath = r.clipPath, notes = r.notes) }
+                                        }) else couldNotSave()
+                                    }
+                                },
+                                onDismissSuggestion = {
+                                    val offer = suggestion
+                                    suggestion = null
+                                    say("Kept as it was", "Undo" to { suggestion = offer })
+                                },
+                                onKeep = {
+                                    if (store.keep(record)) say("${it.title(record.taxonId)} added", "Undo" to { store.unkeep(record.id) })
+                                    else couldNotSave()
+                                },
+                                onCamera = { go(Place.Capture(record.id)) },
+                                onGallery = { galleryFor(record.id) },
+                                onSound = { go(Place.Listen(record.id)) },
+                                onRemovePhoto = { path ->
+                                    val was = record.photoPaths
+                                    if (store.editAnywhere(record.id) { r -> r.copy(photoPaths = r.photoPaths - path) }) {
+                                        // The file stays for as long as the "Undo" does.
+                                        say("Photo removed", "Undo" to { store.editAnywhere(record.id) { r -> r.copy(photoPaths = was) } })
+                                    } else couldNotSave()
+                                },
+                                onSplit = {
+                                    val last = record.photoPaths.last()
+                                    val id = store.newId()
+                                    val ok = store.change { all ->
+                                        all.map { r -> if (r.id == record.id) r.copy(photoPaths = r.photoPaths - last) else r } +
+                                            record.copy(id = id, photoPaths = listOf(last), clipPath = null, notes = null, reason = null)
+                                    }
+                                    if (ok) say("Moved to its own sighting", "Open" to { go(Place.Sighting(id)) }) else couldNotSave()
+                                },
+                                onDelete = {
+                                    pop()
+                                    if (draft) discard(record.id)
+                                    else if (store.delete(record.id)) say("Sighting deleted", "Undo" to { store.restoreDeleted(record.id) })
+                                    else couldNotSave()
+                                },
+                                go = ::go, onBack = ::pop,
+                            ) else if (entry.key == stack.last().key) LaunchedEffect(Unit) { pop() }
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        titleContentColor = MaterialTheme.colorScheme.onBackground,
-                    ),
-                )
 
-                Screen.LISTEN -> TopAppBar(
-                    title = { Text("Listen", style = MaterialTheme.typography.titleLarge) },
-                    navigationIcon = {
-                        IconButton(onClick = { recorder.stop(); screen = Screen.HOME }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        titleContentColor = MaterialTheme.colorScheme.onBackground,
-                    ),
-                )
-
-                Screen.GROUP -> TopAppBar(
-                    title = { },
-                    navigationIcon = {
-                        IconButton(onClick = { screen = Screen.HOME; group = null }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                    ),
-                )
-
-                // Capture and result are full-bleed photographs and draw their own controls
-                // over the image, which is what makes them feel like moments.
-                else -> Unit
-            }
-        },
-    ) { insets ->
-        AnimatedContent(
-            targetState = screen,
-            transitionSpec = {
-                when {
-                    targetState == Screen.CAPTURE ->
-                        (slideInVertically { it } + fadeIn()) togetherWith fadeOut()
-                    initialState == Screen.CAPTURE && targetState != Screen.THINKING ->
-                        fadeIn() togetherWith (slideOutVertically { it } + fadeOut())
-                    targetState == Screen.HOME ->
-                        (slideInHorizontally { -it / 6 } + fadeIn()) togetherWith
-                            (slideOutHorizontally { it / 4 } + fadeOut())
-                    else ->
-                        (slideInHorizontally { it / 5 } + fadeIn()) togetherWith
-                            (slideOutHorizontally { -it / 8 } + fadeOut())
-                }
-            },
-            label = "screen",
-        ) { current ->
-            when (current) {
-                Screen.HOME -> Box(Modifier.fillMaxSize().padding(insets)) {
-                    val tree = listTaxonomy
-                    if (tree == null) {
-                        Opening()
-                    } else {
-                        HomeScreen(
-                            taxonomy = tree,
-                            records = records,
-                            onOpenRecord = { openRecordId = it.id },
-                            onOpenGroup = { group = it; screen = Screen.GROUP },
-                            // A recent card is 116dp, so it asks for a bigger decode than the
-                            // 44dp roster does. The cache is keyed by size, so both are right.
-                            referencePhotoFor = { references.thumbnail(it, pixels = 360) },
-                            standings = remember(checklist, records) {
-                                Index.groups(checklist, records)
+                        is Place.Capture -> CaptureScreen(
+                            addingTo = if (place.id != null) store.find(place.id)?.photoPaths?.size ?: 0 else shots.size,
+                            onCapture = { taken ->
+                                if (place.id == null) took(taken)
+                                else if (taken.isEmpty()) say("No photo was taken. Try once more.")
+                                else { pop(); addPhotos(place.id, taken) }
                             },
+                            onPicked = { chosen ->
+                                if (place.id != null) { pop(); addPhotos(place.id, chosen) }
+                                else if (chosen.size > 1 && shots.isEmpty()) sorting = chosen
+                                else took(chosen)
+                            },
+                            onShot = { shot -> thread { Gallery.save(context, shot.bitmap) } },
+                            onStash = { some ->
+                                val id = stash(some)
+                                pop()
+                                say("${some.size} ${if (some.size == 1) "photo" else "photos"} saved in Not kept yet", "Discard" to { discard(id) })
+                            },
+                            onClose = ::pop,
                         )
-                    }
-                    WaysIn(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .safeDrawingPadding()
-                            .padding(18.dp),
-                        onFromPhotos = {
-                            fresh()
-                            // Ask *before* the picker, not on the way into the camera. This
-                            // button never visits the capture screen, so a photograph chosen
-                            // here used to arrive with its coordinates stripped and the record
-                            // honestly but wrongly said "from your phone" (§56).
-                            val wanted = missingLocationPermissions(context)
-                            if (wanted.isEmpty()) {
-                                pickForNewRecord.launch(
-                                    PickVisualMediaRequest(
-                                        ActivityResultContracts.PickVisualMedia.ImageOnly
-                                    )
-                                )
-                            } else {
-                                pickAfterPermissions = true
-                                askWhere.launch(wanted)
-                            }
-                        },
-                        onByName = { addingByName = true },
-                        onListen = {
-                            screen = Screen.LISTEN
-                            if (!micGranted) {
-                                askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
-                            }
-                        },
-                        onCamera = { fresh(); screen = Screen.CAPTURE },
-                    )
-                }
 
-                Screen.GROUP -> Box(Modifier.fillMaxSize().padding(insets)) {
-                    val tree = listTaxonomy
-                    if (tree == null) {
-                        Opening()
-                    } else {
-                        GroupScreen(
-                            taxonomy = tree,
-                            label = group.orEmpty(),
-                            records = records.filter {
-                                LifeList.groupOf(tree, it.taxonId) == group
-                            },
-                            onOpenRecord = { openRecordId = it.id },
-                            danishTotals = redList.familyTotals,
-                            onOpenTaxon = { readingAbout = it },
-                            thumbnailFor = { references.thumbnail(it) },
-                            index = remember(checklist, group, records) {
-                                Index.families(checklist, group.orEmpty(), records)
-                            },
-                            standing = remember(checklist, group, records) {
-                                Index.groups(checklist, records).firstOrNull { it.label == group }
-                            },
-                            onOpenFamily = { openChecklistFamily = it },
-                            heroFor = { references.thumbnail(heroOf(checklist, it), pixels = 240) },
+                        Place.Thinking -> ThinkingScreen(
+                            shots.lastOrNull()?.bitmap,
+                            if (loaded == null) "Getting the model ready. This takes a moment the first time."
+                            else "Works without signal. Your photo is already saved.",
+                            onLater = ::leaveWork, onName = { go(Place.Find(Why.Photo)) },
                         )
-                    }
-                }
 
-                Screen.LISTEN -> Box(Modifier.fillMaxSize().padding(insets)) {
-                    ListenScreen(
-                        spectrogram = spectrogram,
-                        muted = listening && mutedToS > listenedFor,
-                        playing = clipPlayer.playing,
-                        onPlay = { path ->
-                            // Mute first, unmute on the way out: a clip that starts sounding
-                            // before the flag is set has already leaked into a window.
-                            val at = listenedFor
-                            val sounding = clipPlayer.toggle(path) {
-                                mutedToS = listenedFor
+                        Place.Result -> ResultScreen(
+                            it, outcome, shots.map { s -> s.bitmap }, inHand, kept, named,
+                            isNew = shown != null && records.none { r -> r.taxonId == shown && r.id != sightingId },
+                            more = queue.any { id -> drafts.any { d -> d.record.id == id } },
+                            onKeep = { shown?.let { id -> keepInHand(id, byYou = named != null) } },
+                            onKeepAs = { id -> keepInHand(id, byYou = true) },
+                            onUndo = { sightingId?.let { id -> if (!store.unkeep(id)) couldNotSave() } },
+                            onNext = {
+                                val next = queue.firstNotNullOfOrNull { id -> store.drafts.find(id) }
+                                queue = queue - listOfNotNull(next?.id).toSet()
+                                if (next != null) openDraft(next) else { letGo(); work(Place.Capture()) }
+                            },
+                            onOpen = {
+                                val id = sightingId
+                                dropWhileTop { p -> p.isWork }
+                                letGo()
+                                id?.let { go(Place.Sighting(it)) }
+                            },
+                            onName = { go(Place.Find(Why.Photo)) },
+                            onAddPhoto = { go(Place.Capture()) },
+                            onCompare = { id -> go(Place.Compare(null, id)) },
+                            onEdit = { how -> sightingId?.let { id -> if (!store.editAnywhere(id, how)) couldNotSave() } },
+                            onOpenPhoto = { photo -> viewing = photo },
+                            onBack = ::back,
+                        )
+
+                        is Place.Compare -> {
+                            val record = place.id?.let { id -> store.find(id) }
+                            val photos by produceState(if (record == null) shots.map { s -> s.bitmap } else emptyList(), place) {
+                                if (record != null) value = withContext(Dispatchers.IO) {
+                                    record.photoPaths.mapNotNull { p -> references.load(p, 900) }
+                                }
                             }
-                            if (sounding != null) {
-                                mutedFromS = at
-                                mutedToS = Float.POSITIVE_INFINITY
-                            } else {
-                                mutedToS = listenedFor
-                            }
-                        },
-                        referenceFor = { referenceAudio.clip(it) },
-                        referencesBundled = referenceAudio.available,
-                        thumbnailFor = { references.thumbnail(it) },
-                        listening = listening,
-                        heard = heard,
-                        elapsedSeconds = listenedFor,
-                        // The audio taxonomy, not the camera's: BirdNET's classes live in
-                        // their own tree and a near miss looked up in the vision taxonomy is
-                        // a number with no name on it.
-                        onShareSample = {
-                            scope.launch {
-                                val near = nearest.map { scored -> nearestFrom(listener, scored) }
-                                val notes = SoundSample.notes(recorder.facts, heard, near)
-                                runCatching {
-                                    withContext(Dispatchers.IO) {
-                                        val whole = synchronized(tape) {
-                                            FloatArray(tape.sumOf { it.size }).also { out ->
-                                                var at = 0
-                                                tape.forEach { it.copyInto(out, at); at += it.size }
-                                            }
+                            var given_ by remember(place) { mutableStateOf<Map<String, String>>(emptyMap()) }
+                            CompareScreen(
+                                it, photos,
+                                candidates = if (record == null) outcome.candidates
+                                else remember(record.taxonId) {
+                                    it.tree.possible(it.taxonomy, record.taxonId, 12).map { s -> s.taxonId to null }
+                                },
+                                start = place.taxonId,
+                                guide = if (record == null) guide
+                                else remember(record.taxonId) { about.guide(record.taxonId) },
+                                answers = if (record == null) answers else given_,
+                                onAnswer = { character, label ->
+                                    val next = { m: Map<String, String> -> if (label == null) m - character.key else m + (character.key to label) }
+                                    if (record == null) answers = next(answers) else given_ = next(given_)
+                                },
+                                leaveAt = (if (record == null) answer?.taxonId else record.taxonId)
+                                    ?.takeIf { id -> id != 0 && !it.isSpecies(id) }
+                                    ?.let { id -> "Leave at ${it.rank(id)}" } ?: "Not sure",
+                                onDecide = { id, why ->
+                                    pop()
+                                    if (record == null) { named = id; reason = why } else rename(record.id, id, why)
+                                },
+                                onBack = ::pop,
+                            )
+                        }
+
+                        is Place.Listen -> ListenScreen(
+                            spectrogram = spectrogram,
+                            muted = listening && mutedToS > listenedFor,
+                            playing = clipPlayer.playing,
+                            onPlay = { path ->
+                                // Mute first, unmute on the way out: a clip that starts sounding
+                                // before the flag is set has already leaked into a window.
+                                val at = listenedFor
+                                val sounding = clipPlayer.toggle(path) { mutedToS = listenedFor }
+                                if (sounding != null) { mutedFromS = at; mutedToS = Float.POSITIVE_INFINITY }
+                                else mutedToS = listenedFor
+                            },
+                            referenceFor = { id -> referenceAudio.clip(id) },
+                            referencesBundled = referenceAudio.available,
+                            listening = listening,
+                            heard = heard.map { h -> if (records.any { r -> r.id == lookedAt[h.taxonId] }) h.copy(saved = true) else h },
+                            elapsedSeconds = listenedFor,
+                            onShareSample = {
+                                scope.launch {
+                                    val notes = SoundSample.notes(recorder.facts, heard, nearest.map { s -> nearestFrom(listener, s) })
+                                    runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            SoundSample.share(context, recorded(), Listener.SAMPLE_RATE, notes)
                                         }
-                                        SoundSample.share(context, whole, Listener.SAMPLE_RATE, notes)
-                                    }
-                                }.onFailure {
-                                    snackbar.showSnackbar("Could not share it: ${it.message}")
+                                    }.onFailure { e -> say("Could not share it: ${e.message}") }
                                 }
-                            }
-                        },
-                        canShareSample = taped > Listener.SAMPLE_RATE,
-                        nearest = remember(nearest, listener) {
-                            nearest.map { nearestFrom(listener, it) }
-                        },
-                        permission = micGranted,
-                        modelReady = listener != null,
-                        note = listenNote,
-                        onStart = ::startListening,
-                        onStop = { recorder.stop() },
-                        onSave = { entry ->
-                            val id = keep(
-                                taxonId = entry.taxonId,
-                                determinedBy = Determiner.MODEL,
-                                confidence = entry.confidence,
-                                threshold = entry.threshold,
-                                clipPath = entry.clipPath,
-                                modelVersion = audioModel,
-                            )
-                            if (id != null) {
-                                heard = heard.map {
-                                    if (it.taxonId == entry.taxonId) it.copy(saved = true) else it
-                                }
-                                scope.launch { snackbar.showSnackbar("Added to your list") }
-                            }
-                        },
-                    )
-                }
-
-                Screen.CAPTURE -> CaptureScreen(
-                    onCapture = { took(it) },
-                    onClose = { if (photos.isEmpty()) startOver() else screen = Screen.RESULT },
-                    addingTo = photos.size,
-                )
-
-                Screen.THINKING -> ThinkingScreen(
-                    photo = photos.lastOrNull(),
-                    note = thinkingNote(loaded, identifier),
-                )
-
-                Screen.RESULT -> ResultScreen(
-                    narrowing = remember(answer, answers, fromCamera, characterAssets) {
-                        narrowingFor(
-                            answer, answerTaxonomy, characterAssets, answers,
-                            fresh = fromCamera,
-                        ) { character, chosen -> answers = answers + (character.key to chosen) }
-                    },
-                    answer = answer,
-                    isFirst = LifeList.isFirst(records, picked?.taxonId ?: answer.taxonId),
-                    photos = photos,
-                    reference = references.photo(picked?.taxonId ?: answer.taxonId),
-                    referenceCredit = references.credit(picked?.taxonId ?: answer.taxonId),
-                    article = wikipedia.article(picked?.taxonId ?: answer.taxonId),
-                    choices = choices,
-                    picked = picked,
-                    onPick = { picked = it },
-                    keepable = live,
-                    onKeep = {
-                        val node = picked?.taxonId ?: answer.taxonId
-                        // `live` guards the store: the demo taxonomy's ids mean nothing to the
-                        // real one, and saving one would put a record in the list that no
-                        // taxonomy can resolve.
-                        if (live && !kept && node != 0) {
-                            val facts = Sighting.of(
-                                shots.map { it.evidence }, System.currentTimeMillis()
-                            )
-                            // Nothing cleared the bar, so there is no answer of the model's to
-                            // keep beside yours.
-                            val said = answer.taxonId != 0
-                            // A tap is not a model prediction and must not be reported as one
-                            // (§20). What the model said is kept alongside.
-                            fun determined(record: Record) = record.copy(
-                                taxonId = node,
-                                threshold = threshold,
-                                determinedBy = if (picked != null) Determiner.USER
-                                else Determiner.MODEL,
-                                refinedFrom = answer.taxonId.takeIf { picked != null && said },
-                                confidence = answer.confidence.probability.takeIf { said },
-                            )
-                            // Still there? It may have been deleted from the list since.
-                            val before = held?.takeIf { h -> records.any { it.id == h.id } }
-                            val first = LifeList.isFirst(records, node)
-                            val wanted = photos.drop(before?.photos ?: 0)
-                            val paths = store.savePhotos(wanted)
-                            val id = before?.id ?: store.newId()
-                            val saved = if (before != null) {
-                                store.edit(id) {
-                                    determined(it).copy(photoPaths = it.photoPaths + paths)
-                                }
-                            } else {
-                                store.add(
-                                    determined(
-                                        Record(
-                                            id = id,
-                                            taxonId = node,
-                                            observedAt = facts.observedAt,
-                                            photoPaths = paths,
-                                            threshold = threshold,
-                                            modelVersion = loaded?.meta?.version ?: "unknown",
-                                            determinedBy = Determiner.MODEL,
+                            },
+                            canShareSample = taped > Listener.SAMPLE_RATE,
+                            nearest = remember(nearest, listener) { nearest.map { s -> nearestFrom(listener, s) } },
+                            permission = micGranted,
+                            modelReady = listener != null,
+                            note = listenNote,
+                            onStart = ::startListening,
+                            onStop = { recorder.stop() },
+                            attaching = place.id?.let { id -> store.find(id) }?.let { r -> it.title(r.taxonId) },
+                            onSave = { bird ->
+                                val id = place.id
+                                val record = id?.let { r -> store.find(r) }
+                                if (id == null) keepHeard(bird)
+                                else if (record != null && bird.clipPath != null) {
+                                    leaveListening()
+                                    if (!store.editAnywhere(id) { r -> r.copy(clipPath = bird.clipPath) }) couldNotSave()
+                                    else {
+                                        say("Sound added", "Undo" to { store.editAnywhere(id) { r -> r.copy(clipPath = null) } })
+                                        val tree = it.taxonomy
+                                        if (bird.confidence != null && bird.taxonId in tree &&
+                                            !(record.taxonId in tree && tree.isAncestorOrSelf(bird.taxonId, record.taxonId))
+                                        ) suggestion = Suggestion(
+                                            id, bird.taxonId, it.title(bird.taxonId),
+                                            Presentation.confidence(bird.confidence).percent, bird.confidence,
+                                            bird.threshold, audioModel, heard = true,
                                         )
-                                    )
-                                )
-                            }
-                            if (!saved) {
-                                store.deleteFiles(paths)
-                                couldNotSave()
-                            } else {
-                                held = Held(id, node, photos.size)
-                                val total = LifeList.totals(
-                                    listTaxonomy ?: answerTaxonomy, store.records.value
-                                ).taxa
-                                val lost = wanted.size - paths.size
-                                val message = listOfNotNull(
-                                    when {
-                                        before != null -> "Changed on your list."
-                                        first -> "Added. That is $total on your list."
-                                        else -> "Added to your list."
-                                    },
-                                    "That photo has no date, so it is under today."
-                                        .takeIf { before == null && !facts.dated },
-                                    "$lost of the photos could not be saved.".takeIf { lost > 0 },
-                                ).joinToString(" ")
-                                scope.launch { snackbar.showSnackbar(message) }
-                                // Off the main thread: a fix waits up to 2.5 s and reverse
-                                // geocoding hits the network. The record is already saved, so
-                                // a slow or absent answer costs nothing. A gallery photograph
-                                // that does not know where it was taken stays that way.
-                                if (before == null) {
-                                    val at = facts.latitude?.let { lat ->
-                                        facts.longitude?.let { lat to it }
                                     }
-                                    if (at != null || facts.askPhone) locate(id, at)
                                 }
-                            }
-                        }
+                            },
+                            onLook = { bird -> go(Place.Sighting(draftOf(bird))) },
+                            onKnow = {
+                                scope.launch {
+                                    val clip = runCatching {
+                                        withContext(Dispatchers.IO) { store.saveClip(recorded(CLIP_SECONDS), Listener.SAMPLE_RATE) }
+                                    }.getOrNull()
+                                    val id = place.id
+                                    if (clip == null) couldNotSave()
+                                    else if (id == null) { sessionClips.add(clip); go(Place.Find(Why.Heard(clip))) }
+                                    else {
+                                        leaveListening()
+                                        if (store.editAnywhere(id) { r -> r.copy(clipPath = clip) }) say("Sound added") else couldNotSave()
+                                    }
+                                }
+                            },
+                            onAskMicrophone = { askMicrophone.launch(Manifest.permission.RECORD_AUDIO) },
+                            onOpenSettings = if (micRefused) ({ openPhoneSettings(context) }) else null,
+                            onBack = ::leaveListening,
+                        )
+                    }
+                }
+            }
+            said?.let { line ->
+                Toast(
+                    line,
+                    // Clear of the buttons, which on the result are two rows deep.
+                    above = when (here) {
+                        Place.Home -> 92.dp
+                        Place.Result -> 164.dp
+                        is Place.Capture -> 180.dp
+                        else -> 84.dp
                     },
-                    onAddPhoto = { screen = Screen.CAPTURE },
-                    onRetake = { fresh(); screen = Screen.CAPTURE },
-                    onBack = { if (picked != null) picked = null else startOver() },
-                    onOpenPhoto = { bitmap, label -> viewing = Viewing.Live(bitmap, label) },
-                    onOpenTaxon = { readingAbout = it },
-                    onSearchAll = { searchingAll = true },
-                    onKeepBroader = { keepingBroader = true },
-                    kept = kept,
-                    heldAs = held?.taxonId,
-                    modelNote = note(loaded, identifier, leafProbabilities, photos, failure),
+                    onDone = { if (said === line) said = null },
                 )
             }
         }
     }
 
-    if (thresholdSheet) {
-        ThresholdSheet(
-            target = target,
-            table = certaintyTable,
-            certainty = if (live) targeted.certainty else null,
-            onChange = {
-                target = it
-                Prefs.setTarget(context, it)
-            },
-            onDismiss = { thresholdSheet = false },
+    // -- over everything ------------------------------------------------------------------
+
+    if (settings) SettingsSheet(
+        lastBackup = remember(settings) { Backup.last(context) },
+        waiting = drafts.size, enabled = book != null && !copying,
+        onCertainty = { settings = false; thresholdSheet = true },
+        onBackUp = { settings = false; backUpTo.launch(Backup.fileName()) },
+        onRestore = {
+            settings = false
+            // Not only zip: file managers disagree on what one is.
+            restoreFrom.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+        },
+        onDismiss = { settings = false },
+    )
+    if (thresholdSheet) ThresholdSheet(
+        target = target, table = certaintyTable, certainty = judged?.rolled?.certainty,
+        onChange = { target = it; Prefs.setTarget(context, it) },
+        onDismiss = { thresholdSheet = false },
+    )
+    askingWhere?.let {
+        AlertDialog(
+            onDismissRequest = { askingWhere = null },
+            title = { Text("Remember where you saw things?") },
+            text = { Text("The place is saved on this phone with each sighting. Life List never sends it anywhere.") },
+            confirmButton = { TextButton({ allowWhere.launch(Where.PERMISSION) }) { Text("Allow location") } },
+            dismissButton = { TextButton({ askingWhere = null }) { Text("Not now") } },
         )
     }
-
-    // Resolved rather than asserted, and with no state written during composition —
-    // assigning to `openRecordId` from here would schedule a recomposition from inside one.
-    // Looked up by id rather than held as an object, so an edit made inside the sheet is
-    // visible in the sheet that made it.
-    val openRecord = openRecordId?.let { id -> records.firstOrNull { it.id == id } }
-    val names = listTaxonomy
-    if (openRecord != null && names != null) {
-        RecordSheet(
-            playingClip = clipPlayer.playing,
-            onPlayClip = { clipPlayer.toggle(it) },
-            referenceAudio = referenceAudio,
-            referencePhotoFor = { references.photo(it) },
-            referenceCreditFor = { references.credit(it) },
-            taxonomy = names,
-            record = openRecord,
-            article = wikipedia.article(openRecord.taxonId),
-            redListStatus = redList.notable(openRecord.taxonId),
-            familyProgress = remember(openRecord.taxonId, records, redList) {
-                runCatching {
-                    Families.progressFor(
-                        names, records, openRecord.taxonId, redList.familyTotals
-                    )
-                }.getOrNull()
-            },
-            onOpenPhoto = { path -> viewing = Viewing.Stored(path) },
-            onAddPhoto = {
-                addingPhotoTo = openRecord.id
-                addPhotoToRecord.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
-            },
-            onRefine = { taxonId ->
-                if (taxonId != openRecord.taxonId) {
-                    if (store.edit(openRecord.id) {
-                            LifeList.refine(names, it, taxonId, Determiner.USER)
-                        }
-                    ) scope.launch { snackbar.showSnackbar("Settled — saved as your determination") }
-                    else couldNotSave()
-                }
-            },
-            onCorrect = { taxonId ->
-                // Picking the name it already has is agreeing with it, and used to crash.
-                if (taxonId != openRecord.taxonId) {
-                    if (store.edit(openRecord.id) {
-                            LifeList.correct(names, it, taxonId, Determiner.USER)
-                        }
-                    ) {
-                        suggestion = null
-                        scope.launch { snackbar.showSnackbar("Corrected — saved as your determination") }
-                    } else {
-                        couldNotSave()
-                    }
-                }
-            },
-            onEdit = { how ->
-                if (store.edit(openRecord.id, how)) {
-                    scope.launch { snackbar.showSnackbar("Saved") }
-                } else {
-                    couldNotSave()
-                }
-            },
-            onDelete = {
-                // Held rather than written over, so "Undo" has something to put back. The
-                // photographs are left on disk until the snackbar goes: a life list that
-                // deletes the picture the instant you tap is one you cannot change your mind
-                // about, and the whole reason this button exists is that people do.
-                val removed = openRecord
-                openRecordId = null
-                if (!store.delete(removed.id)) couldNotSave() else scope.launch {
-                    val result = snackbar.showSnackbar(
-                        message = "Sighting deleted",
-                        actionLabel = "Undo",
-                        duration = SnackbarDuration.Long,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        if (!store.add(removed)) couldNotSave()
-                    } else {
-                        // A clip can stand behind more than one bird heard in the same window.
-                        thread {
-                            store.deleteFiles(removed.photoPaths)
-                            store.discardClips(listOfNotNull(removed.clipPath))
+    sorting?.let { some ->
+        AlertDialog(
+            onDismissRequest = { sorting = null },
+            title = { Text("Do they show the same thing?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("You picked ${some.size} photos. Several of one animal, plant or fungus make one sighting.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        some.take(4).forEach { shot ->
+                            Image(
+                                shot.bitmap.asImageBitmap(), contentDescription = null,
+                                modifier = Modifier.weight(1f).height(84.dp), contentScale = ContentScale.Crop,
+                            )
                         }
                     }
                 }
             },
-            suggestion = suggestion?.takeIf { it.recordId == openRecord.id },
-            onUseSuggestion = {
-                suggestion?.let { offer ->
-                    val saved = store.edit(offer.recordId) {
-                        it.copy(
-                            taxonId = offer.taxonId,
-                            confidence = offer.probability,
-                            // Still the model's call, not the user's — it simply had more to
-                            // look at. Recording it as a user determination would be a lie.
-                            determinedBy = Determiner.MODEL,
-                            refinedFrom = it.refinedFrom ?: it.taxonId,
-                        )
-                    }
-                    if (saved) suggestion = null else couldNotSave()
-                }
+            confirmButton = { TextButton({ sorting = null; took(some) }) { Text("Yes, one sighting") } },
+            dismissButton = {
+                TextButton({
+                    sorting = null
+                    queue = some.drop(1).map { stash(listOf(it)) }
+                    took(some.take(1))
+                }) { Text("No, ${some.size} sightings") }
             },
-            onDismissSuggestion = { suggestion = null },
-            onDismiss = { openRecordId = null },
         )
     }
-
-    // A taxon the model's tree does not contain now has somewhere else to be looked up: most
-    // of Denmark is outside the model's 3,482, and a species you tapped in the index has to
-    // open a page rather than silently do nothing.
-    val aboutId = readingAbout
-    val aboutNode = aboutId?.let { (listTaxonomy ?: answerTaxonomy).nodeOrNull(it) }
-    val aboutListed = aboutId?.let { checklist.species[it] }
-    if (aboutId != null && (aboutNode != null || aboutListed != null)) {
-        val scientific = aboutNode?.scientificName ?: aboutListed!!.scientificName
-        val rank = aboutNode?.rank ?: "species"
-
-        // The bundled photograph first, always, and a bigger one behind it if this species
-        // ships the small tier and the phone has signal. Never waited for, never spun over:
-        // the screen is already showing a photograph, so a fetch that does not land is a
-        // thing nobody needs told about (§85).
-        val aboutPhoto by produceState(references.photo(aboutId), aboutId) {
-            val bundled = references.photo(aboutId)
-            value = bundled
-            largePhotos.cached(aboutId)?.let { value = it; return@produceState }
-            val credit = references.credit(aboutId) ?: return@produceState
-            val photoId = credit.photo ?: return@produceState
-            withContext(Dispatchers.IO) {
-                largePhotos.fetch(aboutId, photoId, credit.ext ?: "jpeg")
-            }?.let { value = it }
-        }
-        TaxonSheet(
-            brief = TaxonBrief(
-                taxonId = aboutId,
-                name = Presentation.styleName(scientific, rank).annotated(),
-                vernacular = aboutNode?.vernacularEn ?: aboutListed?.vernacularEn,
-                rank = rank,
-                photo = aboutPhoto,
-                credit = references.credit(aboutId),
-                article = wikipedia.article(aboutId),
-                clip = referenceAudio.clip(aboutId),
-                clipCredit = referenceAudio.credit(aboutId),
-                occurrence = occurrences.forTaxon(aboutId),
-                family = Families.familyOf(listTaxonomy ?: answerTaxonomy, aboutId)?.scientificName
-                    ?: aboutListed?.familyId?.let { checklist.families[it]?.name },
-            ),
-            onOpenPhoto = { bitmap, label -> viewing = Viewing.Live(bitmap, label) },
-            onDismiss = { readingAbout = null },
-            playingClip = clipPlayer.playing,
-            onPlayClip = { clipPlayer.toggle(it) },
-        )
-    }
-
-    // A family opened from the index: every Danish species in it, yours first.
-    val rosterFamily = openChecklistFamily
-    if (rosterFamily != null) {
-        val family = checklist.families[rosterFamily]
-        if (family == null) {
-            openChecklistFamily = null
-        } else {
-            ChecklistFamilySheet(
-                family = family,
-                members = remember(checklist, rosterFamily, records) {
-                    Index.members(checklist, rosterFamily, records)
-                },
-                onOpenTaxon = { readingAbout = it },
-                onDismiss = { openChecklistFamily = null },
-                thumbnailFor = { references.thumbnail(it) },
-            )
-        }
-    }
-
-    if (addingByName && names != null) {
-        AddByNameSheet(
-            taxonomy = names,
-            onPick = { taxon ->
-                addingByName = false
-                // No confidence and no threshold, because nothing was thresholded. The record
-                // page reads those two as "there was no model here" (`unaided`) and prints
-                // neither, rather than printing an empty frame around machinery that was
-                // never involved.
-                openRecordId = keep(
-                    taxonId = taxon.taxonId,
-                    determinedBy = Determiner.USER,
-                    confidence = null,
-                    threshold = 0f,
-                )
-            },
-            onDismiss = { addingByName = false },
-        )
-    }
-
-    if (searchingAll) {
-        TaxonSearchSheet(
-            taxonomy = listTaxonomy ?: answerTaxonomy,
-            onPick = { taxon ->
-                searchingAll = false
-                // Becomes the answer on screen, with no percentage attached — there is no
-                // model number behind a name the user found themselves.
-                picked = Choice(
-                    taxonId = taxon.taxonId,
-                    name = Presentation.styleName(taxon.scientificName, taxon.rank).annotated(),
-                    vernacular = taxon.vernacularEn,
-                    percent = null,
-                    fraction = null,
-                    photo = references.photo(taxon.taxonId),
-                )
-            },
-            onDismiss = { searchingAll = false },
-        )
-    }
-
-    if (keepingBroader) {
-        BroaderSheet(
-            taxonomy = listTaxonomy ?: answerTaxonomy,
-            taxonId = picked?.taxonId ?: answer.taxonId,
-            onPick = { taxon ->
-                keepingBroader = false
-                picked = Choice(
-                    taxonId = taxon.taxonId,
-                    name = Presentation.styleName(taxon.scientificName, taxon.rank).annotated(),
-                    vernacular = taxon.vernacularEn,
-                    percent = null,
-                    fraction = null,
-                    photo = references.photo(taxon.taxonId),
-                )
-            },
-            onDismiss = { keepingBroader = false },
-        )
-    }
-
-    crash?.let { report ->
-        CrashSheet(report, onDismiss = { CrashLog.clear(context); crash = null })
-    }
-
+    crash?.let { report -> CrashSheet(report, onDismiss = { CrashLog.clear(context); crash = null }) }
     trouble?.let { TroubleDialog(it, onDismiss = { trouble = null }) }
-
     viewing?.let { PhotoViewer(it, onDismiss = { viewing = null }) }
+}
 
-    LaunchedEffect(loaded) {
-        val outcome = loaded?.outcome
-        if (outcome is Identifier.Companion.Outcome.Failed) {
-            snackbar.showSnackbar("Model failed to load — ${outcome.reason}")
-        }
-    }
+/** Everything above a taxon that is worth keeping a sighting at. */
+private fun broader(book: Book, taxonId: Int): List<Int> =
+    LifeList.broader(book.taxonomy, taxonId).map { it.taxonId }
+        // "Animalia" and "Arthropoda" are true and no help. Named steps, and the genus.
+        .filter { it > 0 && (book.common(it) != null || book.rank(it) in listOf("genus", "family")) }
+        .distinctBy { book.title(it) }.take(6)
+
+private fun suggestionsFor(book: Book, record: Record): Suggestions {
+    val id = record.taxonId
+    if (id == 0 || id !in book.taxonomy) return Suggestions(
+        broader = LifeList.startingPoints(book.taxonomy).map { it.taxonId }.distinctBy { book.title(it) },
+    )
+    val possible = if (book.isSpecies(id)) emptyList() else book.tree.possible(book.taxonomy, id).map { it.taxonId }
+    return Suggestions(
+        within = possible,
+        withinTitle = "Danish species in ${book.title(id)}",
+        broader = broader(book, id),
+        original = record.refinedFrom?.takeIf { it != id && it in book.taxonomy },
+    )
 }
 
 private fun nearestFrom(listener: Listener?, scored: Listener.Scored): Nearest {
@@ -1435,117 +1388,71 @@ private fun nearestFrom(listener: Listener?, scored: Listener.Scored): Nearest {
     )
 }
 
-private fun thinkingNote(loaded: Loaded?, identifier: Identifier?): String = when {
-    loaded == null -> "Getting the model ready — this takes a moment the first time."
-    identifier == null -> "No model in this build — showing an example."
-    else -> "On this phone. Nothing leaves it."
-}
-
-private fun note(
-    loaded: Loaded?,
-    identifier: Identifier?,
-    probabilities: FloatArray?,
-    photos: List<Bitmap>,
-    failure: String?,
-): String = when {
-    failure != null -> "Identification failed — $failure"
-    loaded == null -> "Getting the model ready…"
-    loaded.outcome is Identifier.Companion.Outcome.NotBundled ->
-        "No model in this build — showing an example"
-    loaded.outcome is Identifier.Companion.Outcome.Failed ->
-        "Model failed to load — ${(loaded.outcome as Identifier.Companion.Outcome.Failed).reason}"
-    identifier != null && probabilities == null && photos.isNotEmpty() -> "Identifying…"
-    identifier != null && probabilities != null ->
-        "Model ${loaded.meta?.version ?: "?"} · ${loaded.meta?.nTaxa ?: 0} taxa" +
-            if (photos.size > 1) " · ${photos.size} photos fused" else ""
-    else -> "Example result — take a photo to use the model"
-}
-
 /**
- * What came back from the asset load.
+ * The second before the files are read.
  *
- * The taxonomy is held here rather than only on the [Identifier], because the two fail
- * independently: a 350 MB ONNX session can refuse to open on a device where an 850 kB JSON
- * file parses perfectly. The life list needs only the taxonomy, so it should not be taken
- * hostage by the model.
- */
-data class Loaded(
-    val outcome: Identifier.Companion.Outcome,
-    val meta: TaxonomyAssets.Meta?,
-    val taxonomy: dk.lifelist.core.Taxonomy? = null,
-)
-
-
-/**
- * The second before the taxonomy is parsed.
- *
- * Not a spinner over an empty list: an empty life list and a life list that has not loaded yet
- * look identical, and telling the user they have collected nothing when they have collected
- * forty things is its own small betrayal.
+ * Not an empty list: an empty life list and one that has not loaded yet look identical, and
+ * telling somebody they have found nothing when they have found forty things is its own small
+ * betrayal.
  */
 @Composable
 private fun Opening() {
-    androidx.compose.foundation.layout.Box(
-        Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        androidx.compose.material3.CircularProgressIndicator(
-            color = MaterialTheme.colorScheme.primary,
-        )
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp, 12.dp)) {
+        Text("Life List", style = MaterialTheme.typography.headlineLarge)
+        Text("Opening Denmark's species list", color = Look.Soft)
     }
 }
 
-
-/**
- * What the model says once a sighting has more photographs than it did.
- *
- * A record is a claim made at a moment, and adding evidence is allowed to change the claim —
- * the home screen says so in as many words: "photograph one again and it may settle." What is
- * not allowed is changing it quietly, so this is an offer with a name and a number on it.
- */
-data class Suggestion(
-    val recordId: String,
-    val taxonId: Int,
-    val name: String,
-    val percent: String,
-    val probability: Float,
-)
-
-/**
- * Re-run the model over every photograph a record now holds.
- *
- * Off the main thread: this is several inference passes and a set of JPEG decodes. Silent about
- * everything except a genuinely different answer — telling someone "it still thinks the same
- * thing" every time they add a picture is noise, and a record the *user* determined is not the
- * model's to reopen at all.
- */
-private fun reIdentify(
-    identifier: Identifier?,
-    record: Record,
-    onSuggestion: (Suggestion?) -> Unit,
-) {
-    if (identifier == null || record.determinedBy == Determiner.USER) return
-    if (record.photoPaths.size < 2) return
-
-    thread {
-        runCatching {
-            val bitmaps = record.photoPaths.mapNotNull { path ->
-                android.graphics.BitmapFactory.decodeFile(path)
+@Composable
+private fun BoxScope.Toast(line: Said, above: Dp, onDone: () -> Unit) {
+    LaunchedEffect(line) { delay(if (line.actions.isEmpty()) 4_500 else 8_000); onDone() }
+    Row(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(start = 12.dp, end = 12.dp, bottom = above)
+            .fillMaxWidth()
+            .background(Look.Ink, MaterialTheme.shapes.large)
+            .border(1.dp, Color.White, MaterialTheme.shapes.large)
+            .heightIn(min = 56.dp)
+            .padding(start = 16.dp, end = 4.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(line.text, color = Color.White, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
+        line.actions.forEach { (label, act) ->
+            TextButton({ onDone(); act() }) {
+                Text(label, color = Color.White, textDecoration = TextDecoration.Underline)
             }
-            if (bitmaps.size < 2) return@runCatching null
+        }
+    }
+}
 
-            val probabilities = identifier.identify(bitmaps)
-            val rollup = Rollup.rollup(identifier.taxonomy, probabilities, record.threshold)
-            if (rollup.taxonId == record.taxonId || rollup.taxonId == 0) return@runCatching null
-
-            val node = identifier.taxonomy.node(rollup.taxonId)
-            Suggestion(
-                recordId = record.id,
-                taxonId = rollup.taxonId,
-                name = node.vernacularEn ?: node.scientificName,
-                percent = Presentation.confidence(rollup.probability).percent,
-                probability = rollup.probability,
-            )
-        }.onSuccess { onSuggestion(it) }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsSheet(
+    lastBackup: String,
+    waiting: Int,
+    enabled: Boolean,
+    onCertainty: () -> Unit,
+    onBackUp: () -> Unit,
+    onRestore: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            Modifier.padding(16.dp, 0.dp, 16.dp, 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Heading("Settings")
+            Press("How sure before it names something", onCertainty, Modifier.fillMaxWidth())
+            Press("Back up my list", onBackUp, Modifier.fillMaxWidth(), enabled = enabled)
+            Quiet(lastBackup)
+            if (waiting > 0) Quiet("The $waiting not kept yet are not on your list, so a backup leaves them out.")
+            Press("Restore from a backup", onRestore, Modifier.fillMaxWidth(), enabled = enabled)
+            // The only way to install this app is to sideload it, and "I see no difference" is
+            // otherwise impossible to tell from "this is still last week's".
+            Quiet("Version ${BuildConfig.VERSION_NAME}")
+        }
     }
 }

@@ -1,613 +1,255 @@
 package dk.lifelist.app
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
-import androidx.compose.ui.text.AnnotatedString
-import dk.lifelist.core.Answer
-import dk.lifelist.core.AnswerKind
 import dk.lifelist.core.Candidate
 import dk.lifelist.core.Characters
 import dk.lifelist.core.Determiner
+import dk.lifelist.core.LocationSource
+import dk.lifelist.core.Names
 import dk.lifelist.core.Presentation
-import dk.lifelist.core.Index
 import dk.lifelist.core.Record
 import dk.lifelist.core.RollupResult
-import dk.lifelist.core.Taxon
-import dk.lifelist.core.Taxonomy
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.unit.dp
+import dk.lifelist.core.renamed
+import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import org.junit.Rule
 import org.junit.Test
 
 /**
- * Screens, rendered.
+ * Every screen, drawn from the names and numbers the app ships.
  *
- * Every screen in this app has shipped at least one bug that a single glance would have caught:
- * the camera drawn under the system buttons, a slider that did nothing, a species name printed
- * twice, a status line truncated to 28 characters in a box 96dp wide. The cause was always the
- * same — nothing in `app/` had ever been *run* before it reached the phone, because running it
- * meant a device, and the device was an hour away down a CI pipeline.
- *
- * Paparazzi renders composables through layoutlib on the JVM, in about a second. That closes
- * the loop: a layout that overlaps, clips or overflows now fails here rather than being noticed
- * in a field in Denmark. `./gradlew :app:recordPaparazzi` writes the images.
- *
- * These are deliberately *not* pixel-comparison tests in CI. Golden images across layoutlib
- * versions are a maintenance tax, and the value here is being able to look at the thing.
+ * Every screen in this app has shipped at least one bug a single glance would have caught, and
+ * a made-up list of three species hides most of them: it has no family with a 40-letter name and
+ * no fungus without a common one. `./gradlew :app:recordPaparazziDebug` writes the images. They
+ * are for looking at, not for comparing pixels in CI.
  */
 class ScreenshotTest {
 
-    @get:Rule
-    val paparazzi = Paparazzi(
-        deviceConfig = DeviceConfig.PIXEL_5,
-        showSystemUi = false,
-    )
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, showSystemUi = false)
 
-    // -- a taxonomy small enough to reason about --------------------------------
+    private val book: Book get() = shared ?: read().also { shared = it }
 
-    private val taxonomy = Taxonomy(
-        listOf(
-            Taxon(0, null, "root", "Life"),
-            Taxon(216, 0, "class", "Insecta", vernacularEn = "Insects"),
-            Taxon(500, 216, "order", "Orthoptera", vernacularEn = "Grasshoppers and crickets"),
-            Taxon(600, 500, "family", "Tettigoniidae", vernacularEn = "Bush-crickets"),
-            Taxon(700, 600, "genus", "Leptophyes"),
-            Taxon(800, 600, "genus", "Tettigonia"),
-            Taxon(
-                1688020, 700, "species", "Leptophyes punctatissima",
-                vernacularEn = "Speckled bush-cricket", leafIndex = 0,
-            ),
-            Taxon(
-                1692898, 800, "species", "Tettigonia viridissima",
-                vernacularEn = "Great green bush-cricket", leafIndex = 1,
-            ),
-            Taxon(212, 0, "class", "Aves", vernacularEn = "Birds"),
-            Taxon(
-                9761484, 212, "species", "Anas platyrhynchos",
-                vernacularEn = "Mallard", leafIndex = 2,
-            ),
+    private fun read(): Book {
+        val context = paparazzi.context
+        val names = loadNames(context)
+        val list = ChecklistAssets(context).checklist.renamed(names.english)
+        check(list.species.isNotEmpty()) { "copy shared/model/{checklist,names}.json to app/src/main/assets first" }
+        val audio = TaxonomyAssets.loadTaxonomy(context, Listener.TAXONOMY_ASSET)
+        return Book(
+            Names.merge(listOf(TaxonomyAssets.loadTaxonomy(context), audio), list).renamed(names.english),
+            list, names, audio.nodes.values.filter { it.leafIndex != null }.map { it.taxonId }.toSet(),
         )
-    )
+    }
 
-    private val candidates = listOf(
-        Candidate(1688020, 0, 0.41f),
-        Candidate(1692898, 1, 0.38f),
-        Candidate(9761484, 2, 0.21f),
-    )
+    private fun id(latin: String): Int =
+        book.checklist.species.values.firstOrNull { it.scientificName == latin }?.taxonId
+            ?: book.taxonomy.nodes.values.first { it.scientificName == latin && it.taxonId > 0 }.taxonId
 
-    private fun answer(taxonId: Int, rank: String, probability: Float) =
-        Presentation.present(
-            taxonomy,
-            RollupResult(taxonId, rank, probability, candidates, threshold = 0.70f),
-        )
+    // -- photographs ---------------------------------------------------------------------
 
-    private fun record(
-        id: String,
-        taxonId: Int,
-        at: Long,
-        by: Determiner = Determiner.MODEL,
-        clip: String? = null,
-    ) = Record(
-        id = id, taxonId = taxonId, observedAt = at, photoPaths = emptyList(),
-        threshold = 0.70f, modelVersion = "2026-08-18-full", determinedBy = by,
-        confidence = 0.91f, latitude = 55.676, longitude = 12.568, clipPath = clip,
-    )
+    /** Real ones where a folder of them is given; otherwise a gradient, so cropping still shows. */
+    private val photos = System.getenv("LIFELIST_PHOTOS")?.let(::File)
 
-    /** A stand-in photograph: a gradient, so cropping and scaling are visible. */
-    private fun photo(from: Int, to: Int): Bitmap {
-        val bitmap = Bitmap.createBitmap(600, 800, Bitmap.Config.ARGB_8888)
-        Canvas(bitmap).drawRect(
-            0f, 0f, 600f, 800f,
-            Paint().apply {
-                shader = LinearGradient(0f, 0f, 600f, 800f, from, to, Shader.TileMode.CLAMP)
-            },
-        )
+    private fun gradient(seed: Int): Bitmap {
+        val hue = (seed * 47 % 360 + 360) % 360f
+        val bitmap = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).drawRect(0f, 0f, 300f, 300f, Paint().apply {
+            shader = LinearGradient(
+                0f, 0f, 300f, 300f, Color.HSVToColor(floatArrayOf(hue, 0.35f, 0.75f)),
+                Color.HSVToColor(floatArrayOf(hue, 0.5f, 0.3f)), Shader.TileMode.CLAMP,
+            )
+        })
         return bitmap
     }
 
-    // Lazy, not eager: layoutlib's graphics stack is stood up by the Paparazzi rule, and a
-    // field initialiser runs before any rule, so `Bitmap.createBitmap` at construction time
-    // returns null and every test dies on the same NullPointerException.
-    private val yours by lazy { photo(Color.rgb(84, 122, 74), Color.rgb(26, 44, 24)) }
-    private val reference by lazy { photo(Color.rgb(150, 138, 96), Color.rgb(60, 52, 30)) }
+    private fun picture(name: String): Bitmap =
+        photos?.let { File(it, name) }?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+            ?: gradient(name.hashCode())
 
-    private val article = Wikipedia.Article(
-        title = "Speckled bush-cricket",
-        extract = "The speckled bush-cricket (Leptophyes punctatissima) is a flightless " +
-            "species of bush-cricket. Adults are green, densely covered with tiny dark " +
-            "speckles, with a pale dorsal stripe and antennae far longer than the body.",
-        url = "https://en.wikipedia.org/wiki/Speckled_bush-cricket",
+    private val pictures = object : Pictures {
+        override fun has(taxonId: Int) = taxonId in book.checklist.species &&
+            (taxonId % 7 != 0 || photos?.let { File(it, "$taxonId.jpg").exists() } == true)
+        override fun credit(taxonId: Int) = ReferencePhotos.Credit("Gilles San Martin", "CC BY-SA 4.0")
+        override fun ready(what: Any, pixels: Int) = if (what is Int) picture("$what.jpg") else picture("$what")
+    }
+
+    private fun shoot(content: @Composable () -> Unit) = paparazzi.snapshot {
+        LifeListTheme { CompositionLocalProvider(LocalPictures provides pictures) { content() } }
+    }
+
+    // -- sightings -----------------------------------------------------------------------
+
+    private val noon = 1_797_850_800_000L
+
+    private fun record(
+        latin: String, daysAgo: Int, by: Determiner = Determiner.MODEL, photo: String? = null,
+        clip: String? = null, place: String? = "Amager Fælled",
+    ) = Record(
+        id = latin, taxonId = id(latin), observedAt = noon - daysAgo * 86_400_000L,
+        photoPaths = listOfNotNull(photo), threshold = 0.70f, modelVersion = "test", determinedBy = by,
+        confidence = 0.93f.takeIf { by == Determiner.MODEL }, clipPath = clip, place = place,
+        latitude = 55.65, longitude = 12.57, locationSource = LocationSource.PHOTO,
     )
 
-    private fun choice(taxonId: Int, percent: String?, fraction: Float?): Choice {
-        val node = taxonomy.node(taxonId)
-        return Choice(
-            taxonId = taxonId,
-            name = AnnotatedString(node.scientificName),
-            vernacular = node.vernacularEn,
-            percent = percent,
-            fraction = fraction,
-            photo = if (taxonId == 1688020) yours else reference,
+    private val mine by lazy {
+        listOf(
+            record("Erithacus rubecula", 1, clip = "/c.wav"),
+            record("Vespula", 3, photo = "mywasp.jpg"),
+            record("Turdus merula", 5, Determiner.USER),
+            record("Sciurus vulgaris", 30, place = "Kongelunden"),
+            record("Coccinella septempunctata", 60, place = null),
+            record("Amanita muscaria", 80, Determiner.USER, place = "Kongelunden"),
+            record("Buteo buteo", 200),
         )
     }
 
-    // -- home -------------------------------------------------------------------
+    // -- the tree ------------------------------------------------------------------------
 
-    @Test
-    fun `home with a list`() {
-        val records = listOf(
-            record("a", 1688020, 1_755_000_000_000),
-            record("b", 9761484, 1_754_000_000_000),
-            record("c", 600, 1_753_000_000_000),
-            record("d", 1692898, 1_752_000_000_000),
+    @Test fun `home`() = shoot { HomeScreen(book, mine, 2, emptySet(), {}, {}, {}) }
+
+    @Test fun `home with the insects open`() = shoot { HomeScreen(book, mine, 0, setOf("Insects"), {}, {}, {}) }
+
+    @Test fun `home, first time`() = shoot { HomeScreen(book, emptyList(), 0, emptySet(), {}, {}, {}) }
+
+    @Test fun `beetles`() = shoot { BranchScreen(book, Place.Branch("Insects", "Beetles"), mine, {}, {}, {}) }
+
+    @Test fun `ladybirds`() = shoot { FamilyScreen(book, Place.Family(id("Coccinellidae")), mine, {}, {}, {}) }
+
+    @Test fun `social wasps, with one still open`() =
+        shoot { FamilyScreen(book, Place.Family(id("Vespidae")), mine, {}, {}, {}) }
+
+    private val about = About(
+        article = { null }, redList = { "Vulnerable in Denmark" }, guide = { null },
+        clip = { null }, clipCredit = { null },
+    )
+
+    @Test fun `a species not found yet`() =
+        shoot { SpeciesScreen(book, id("Harmonia axyridis"), mine, about, null, {}, {}, {}, {}, {}) }
+
+    @Test fun `a species you have`() =
+        shoot { SpeciesScreen(book, id("Turdus merula"), mine, About.Nothing, null, {}, {}, {}, {}, {}) }
+
+    // -- names ---------------------------------------------------------------------------
+
+    @Test fun `naming, before typing`() =
+        shoot { FindScreen(book, Why.Add, mine, Suggestions(), {}, {}, {}, {}) }
+
+    @Test fun `changing a name`() = shoot {
+        FindScreen(
+            book, Why.Rename("x"), mine,
+            Suggestions(
+                within = book.tree.possible(book.taxonomy, id("Vespula")).map { it.taxonId },
+                withinTitle = "Danish species in Vespula wasps",
+                broader = listOf(id("Vespidae"), id("Hymenoptera")), original = id("Vespula"),
+            ), {}, {}, {}, {},
         )
-        paparazzi.snapshot {
-            LifeListTheme {
-                HomeScreen(
-                    taxonomy, records, onOpenRecord = {}, onOpenGroup = {},
-                    referencePhotoFor = { photo(Color.rgb(104, 92, 70), Color.rgb(44, 38, 28)) },
-                )
-            }
-        }
     }
 
-    @Test
-    fun `home carries the denominator`() {
-        // The complaint this answers: "I don't see any difference." The index and the
-        // checklist shipped in v0.13 and v0.14 and are reachable only by opening a group you
-        // have already collected and flipping a toggle, so the home screen of a 936 MB build
-        // looked exactly like the home screen of the one before it.
-        //
-        // The totals are Denmark's real ones, counted off shared/model/checklist.json, so
-        // this render is the arithmetic the phone will do rather than a plausible mock-up.
-        val records = listOf(
-            record("a", 1688020, 1_755_000_000_000),
-            record("b", 9761484, 1_754_000_000_000),
-            record("c", 600, 1_753_000_000_000),
-            record("d", 1692898, 1_752_000_000_000),
+    @Test fun `what kind of thing was it`() = shoot { LookalikesScreen(book, "", { _, _ -> }, {}) }
+
+    // -- sightings -----------------------------------------------------------------------
+
+    @Test fun `my sightings`() =
+        shoot { MineScreen(book, mine, listOf(RecordStore.Put(record("Bufo bufo", 9), noon)), {}, {}, {}) }
+
+    @Test fun `not kept yet`() = shoot {
+        DraftsScreen(
+            book, listOf(
+                RecordStore.Put(mine[0], noon), RecordStore.Put(mine[1].copy(id = "z", taxonId = 0), noon),
+            ), {}, {}, {},
         )
-        // `found` matches what these four records actually are — two insects settled to
-        // species and one to family, and one duck — because a fixture whose numerator
-        // disagrees with its own records renders a screen that cannot happen.
-        val denmark = listOf(
-            Index.GroupLine("Insects", 2, 10296, 456),
-            Index.GroupLine("Birds", 1, 705, 90),
-            Index.GroupLine("Fungi", 0, 7079, 543),
-            Index.GroupLine("Plants", 0, 4998, 381),
-            Index.GroupLine("Other", 0, 865, 360),
-            Index.GroupLine("Arachnids", 0, 769, 96),
-            Index.GroupLine("Molluscs", 0, 518, 180),
-            Index.GroupLine("Worms", 0, 467, 62),
-            Index.GroupLine("Crustaceans", 0, 349, 118),
-            Index.GroupLine("Fish", 0, 312, 121),
-            Index.GroupLine("Mammals", 0, 137, 40),
-            Index.GroupLine("Reptiles", 0, 30, 6),
-            Index.GroupLine("Amphibians", 0, 18, 8),
+    }
+
+    @Composable private fun Sighting(record: Record, draft: Boolean = false, offer: Suggestion? = null, clip: String? = null) =
+        SightingScreen(
+            book, record, draft, offer, clip, null, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
         )
-        paparazzi.snapshot {
-            LifeListTheme {
-                HomeScreen(
-                    taxonomy, records, onOpenRecord = {}, onOpenGroup = {},
-                    referencePhotoFor = { photo(Color.rgb(104, 92, 70), Color.rgb(44, 38, 28)) },
-                    standings = denmark,
-                )
-            }
-        }
-    }
 
-    @Test
-    fun `a record you heard wears the species picture, marked as not yours`() {
-        // The blank tiles in his list: a bird identified by sound has no photograph, and the
-        // card for one was an empty square with a name under it. It now shows the species'
-        // own picture — with a waveform on it, because a reference photograph passed off as
-        // yours would quietly turn a life list into a field guide.
-        val records = listOf(
-            record("heard", 1688020, 1_755_000_000_000, clip = "/clips/1.wav"),
-            record("seen", 9761484, 1_754_000_000_000),
+    @Test fun `a sighting still open, with an offer`() = shoot {
+        Sighting(
+            mine[1].copy(photoPaths = listOf("mywasp.jpg", "mywasp2.jpg")),
+            offer = Suggestion("Vespula", id("Vespula germanica"), "German Wasp", "88%", 0.88f, 0.7f, "test"),
         )
-        paparazzi.snapshot {
-            LifeListTheme {
-                HomeScreen(
-                    taxonomy, records, onOpenRecord = {}, onOpenGroup = {},
-                    referencePhotoFor = { photo(Color.rgb(120, 104, 74), Color.rgb(48, 42, 30)) },
-                )
-            }
-        }
     }
 
-    @Test
-    fun `the record page of a bird you only heard`() {
-        // No photograph of yours, so the species' own — and the photographer's name under it,
-        // which is both what the licence asks for and the thing that makes it unmistakably
-        // not yours. On the tiles there is no room for a sentence, so they wear a waveform
-        // instead; here there is room, so it says so in words.
-        paparazzi.snapshot {
-            LifeListTheme {
-                // The sheet's own ground, which the ModalBottomSheet supplies in the app.
-                Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Details(
-                    taxonomy = taxonomy,
-                    record = record("heard", 1688020, 1_755_000_000_000, clip = "/clips/1.wav"),
-                    article = null,
-                    suggestion = null,
-                    onUseSuggestion = {}, onDismissSuggestion = {},
-                    onOpenPhoto = {}, onAddPhoto = {}, onSettle = {}, onCorrect = {},
-                    onBroaden = {}, onEdit = {},
-                    referencePhotoFor = { photo(Color.rgb(120, 104, 74), Color.rgb(48, 42, 30)) },
-                    referenceCreditFor = {
-                        ReferencePhotos.Credit("Gilles San Martin", "CC BY-SA 4.0")
-                    },
-                )
-                }
-            }
-        }
-    }
+    @Test fun `a sighting you named and only heard`() =
+        shoot { Sighting(mine[0].copy(determinedBy = Determiner.USER, reason = "Sang from the hedge"), clip = "/r.opus") }
 
-    @Test
-    fun `the record page of something you simply knew`() {
-        // No model was involved, so there is no confidence, no threshold it cleared and no
-        // model version that means anything. Those rows are absent rather than empty: an
-        // empty frame around machinery that never ran makes a thing you knew perfectly well
-        // look like a failed identification.
-        paparazzi.snapshot {
-            LifeListTheme {
-                Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Details(
-                        taxonomy = taxonomy,
-                        record = record(
-                            "mine", 1688020, 1_755_000_000_000, by = Determiner.USER,
-                        ).copy(confidence = null, threshold = 0f),
-                        article = null,
-                        suggestion = null,
-                        onUseSuggestion = {}, onDismissSuggestion = {},
-                        onOpenPhoto = {}, onAddPhoto = {}, onSettle = {}, onCorrect = {},
-                        onBroaden = {}, onEdit = {},
-                        referencePhotoFor = {
-                            photo(Color.rgb(120, 104, 74), Color.rgb(48, 42, 30))
-                        },
-                        referenceCreditFor = {
-                            ReferencePhotos.Credit("Gilles San Martin", "CC BY-SA 4.0")
-                        },
-                    )
-                }
-            }
-        }
-    }
+    @Test fun `heard and not sure enough`() =
+        shoot { Sighting(mine[0].copy(confidence = 0.62f, threshold = 0.82f), draft = true, clip = "/r.opus") }
 
-    @Test
-    fun `four ways onto the list, over a real screen`() {
-        // Four stacked buttons is 240dp of right-hand edge. Rendered over the home screen
-        // rather than on its own, because the question is not whether the column looks right,
-        // it is whether it swallows the list behind it.
-        val records = listOf(
-            record("a", 1688020, 1_755_000_000_000),
-            record("b", 9761484, 1_754_000_000_000),
-            record("c", 600, 1_753_000_000_000),
+    // -- the answer ----------------------------------------------------------------------
+
+    private fun outcome(latin: String, p: Float, view: String? = null, vararg others: Pair<String, Float>): Outcome {
+        val vision = TaxonomyAssets.loadTaxonomy(paparazzi.context).renamed(book.names.english)
+        val node = vision.node(id(latin))
+        val answer = Presentation.present(
+            vision, RollupResult(
+                node.taxonId, node.rank, p,
+                others.mapIndexed { i, (name, q) -> Candidate(id(name), i, q) }, 0.70f,
+            ),
         )
-        paparazzi.snapshot {
-            LifeListTheme {
-                Box(Modifier.background(MaterialTheme.colorScheme.background)) {
-                    HomeScreen(
-                        taxonomy, records, onOpenRecord = {}, onOpenGroup = {},
-                        referencePhotoFor = {
-                            photo(Color.rgb(104, 92, 70), Color.rgb(44, 38, 28))
-                        },
-                    )
-                    WaysIn(
-                        onFromPhotos = {}, onByName = {}, onListen = {}, onCamera = {},
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
-                    )
-                }
-            }
-        }
+        return Outcome(answer, null, others.map { (name, q) -> id(name) to Presentation.confidence(q).percent }, 0.7f, view)
     }
 
-    @Test
-    fun `adding a species by name`() {
-        // The fourth way in, and the only one with no model in it. Same search the correction
-        // flow uses, because it already knows every taxon at every rank.
-        paparazzi.snapshot {
-            LifeListTheme {
-                Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    TaxonSearchContent(
-                        heading = "What did you see?",
-                        note = "Anything the app knows — species, genus or family. It is " +
-                            "saved as your determination, dated now and placed here, and you " +
-                            "can change all of that afterwards.",
-                        source = { dk.lifelist.core.LifeList.search(taxonomy, it) },
-                        emptyQueryHint = "Type at least two letters. Common names and " +
-                            "scientific names both work.",
-                        onPick = {},
-                    )
-                }
-            }
-        }
-    }
-
-    @Test
-    fun `home with nothing on it yet`() {
-        // The first thing anyone sees. Ten rows of "Nothing here yet" is not a welcome.
-        paparazzi.snapshot {
-            LifeListTheme { HomeScreen(taxonomy, emptyList(), onOpenRecord = {}, onOpenGroup = {}) }
-        }
-    }
-
-    @Test
-    fun `home survives a record this taxonomy has never heard of`() {
-        // The v0.7.1 crash, rendered. The home screen was handed the demo taxonomy and asked
-        // to look up real saved taxa in it; `Taxonomy.node` throws, so the first frame died and
-        // every launch after it died the same way. This test fails by throwing, which is the
-        // whole point — a screen that cannot compose is a screen nobody can get past.
-        val records = listOf(
-            record("known", 1688020, 1_755_000_000_000),
-            record("orphan", 999_999_999, 1_754_000_000_000),
+    private val wasps by lazy {
+        outcome(
+            "Vespula", 0.96f, "the face, from the front",
+            "Vespula vulgaris" to 0.52f, "Vespula germanica" to 0.38f, "Vespula rufa" to 0.06f,
         )
-        paparazzi.snapshot {
-            LifeListTheme {
-                HomeScreen(taxonomy, records, onOpenRecord = {}, onOpenGroup = {})
-            }
-        }
     }
 
-    @Test
-    fun `a group survives one too`() {
-        paparazzi.snapshot {
-            LifeListTheme {
-                GroupScreen(
-                    taxonomy,
-                    "Other",
-                    listOf(record("orphan", 999_999_999, 1_754_000_000_000)),
-                    onOpenRecord = {},
-                )
-            }
-        }
-    }
-
-    // -- result -----------------------------------------------------------------
-
-    @Test
-    fun `a confident species, new to the list`() {
-        paparazzi.snapshot {
-            LifeListTheme {
-                ResultScreen(
-                    answer = answer(1688020, "species", 0.97f),
-                    isFirst = true,
-                    photos = listOf(yours),
-                    reference = reference,
-                    referenceCredit = ReferencePhotos.Credit("magnedylmer", "CC-BY-NC"),
-                    article = article,
-                    choices = emptyList(),
-                    picked = null,
-                    onPick = {}, onKeep = {}, onAddPhoto = {}, onRetake = {}, onBack = {},
-                    onOpenPhoto = { _, _ -> }, onOpenTaxon = {}, onSearchAll = {}, onKeepBroader = {},
-                    kept = false,
-                    modelNote = "Model 2026-08-18-full · 2294 taxa",
-                )
-            }
-        }
-    }
-
-    @Test
-    fun `a hedged answer asks which one`() {
-        // The picker has to be on screen without scrolling, or the question is not asked.
-        paparazzi.snapshot {
-            LifeListTheme {
-                ResultScreen(
-                    answer = answer(600, "family", 0.88f),
-                    isFirst = false,
-                    photos = listOf(yours),
-                    reference = reference,
-                    referenceCredit = ReferencePhotos.Credit("mikkel65", "CC-BY-NC"),
-                    article = article,
-                    choices = listOf(
-                        choice(1688020, "41%", 0.41f),
-                        choice(1692898, "38%", 0.38f),
-                    ),
-                    picked = null,
-                    onPick = {}, onKeep = {}, onAddPhoto = {}, onRetake = {}, onBack = {},
-                    onOpenPhoto = { _, _ -> }, onOpenTaxon = {}, onSearchAll = {}, onKeepBroader = {},
-                    kept = false,
-                    modelNote = "Model 2026-08-18-full · 2294 taxa",
-                )
-            }
-        }
-    }
-
-    @Test
-    fun `once you pick one it is yours`() {
-        paparazzi.snapshot {
-            LifeListTheme {
-                ResultScreen(
-                    answer = answer(600, "family", 0.88f),
-                    isFirst = true,
-                    photos = listOf(yours),
-                    reference = reference,
-                    referenceCredit = null,
-                    article = article,
-                    choices = listOf(
-                        choice(1688020, "41%", 0.41f),
-                        choice(1692898, "38%", 0.38f),
-                    ),
-                    picked = choice(1688020, "41%", 0.41f),
-                    onPick = {}, onKeep = {}, onAddPhoto = {}, onRetake = {}, onBack = {},
-                    onOpenPhoto = { _, _ -> }, onOpenTaxon = {}, onSearchAll = {}, onKeepBroader = {},
-                    kept = false,
-                    modelNote = null,
-                )
-            }
-        }
-    }
-
-    @Test
-    fun `nothing defensible to say`() {
-        paparazzi.snapshot {
-            LifeListTheme {
-                ResultScreen(
-                    answer = answer(0, "root", 1.0f),
-                    isFirst = true,
-                    photos = listOf(yours),
-                    reference = null,
-                    referenceCredit = null,
-                    article = null,
-                    choices = emptyList(),
-                    picked = null,
-                    onPick = {}, onKeep = {}, onAddPhoto = {}, onRetake = {}, onBack = {},
-                    onOpenPhoto = { _, _ -> }, onOpenTaxon = {}, onSearchAll = {}, onKeepBroader = {},
-                    kept = false,
-                    modelNote = "Model 2026-08-18-full · 2294 taxa",
-                )
-            }
-        }
-    }
-
-    @Test
-    fun `a long common name does not break the headline`() {
-        // Real names in this taxonomy run to "Common Speckled Bush-cricket" and longer; GBIF
-        // has vernaculars over forty characters. A headline that clips is a headline that lies.
-        val long = Taxonomy(
-            taxonomy.nodes.values.map {
-                if (it.taxonId == 1688020) {
-                    it.copy(vernacularEn = "Southern oak bush-cricket of the eastern isles")
-                } else it
-            }
+    @Composable private fun Result(outcome: Outcome, photo: String, kept: Boolean = false, named: Int? = null, record: Record? = null) =
+        ResultScreen(
+            book, outcome, listOf(picture(photo)), record ?: mine[1], kept, named, true, false,
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
         )
-        paparazzi.snapshot {
-            LifeListTheme {
-                ResultScreen(
-                    answer = Presentation.present(
-                        long,
-                        RollupResult(1688020, "species", 0.97f, candidates, 0.70f),
-                    ),
-                    isFirst = true,
-                    photos = listOf(yours),
-                    reference = reference,
-                    referenceCredit = ReferencePhotos.Credit("someone", "CC-BY"),
-                    article = article,
-                    choices = emptyList(),
-                    picked = null,
-                    onPick = {}, onKeep = {}, onAddPhoto = {}, onRetake = {}, onBack = {},
-                    onOpenPhoto = { _, _ -> }, onOpenTaxon = {}, onSearchAll = {}, onKeepBroader = {},
-                    kept = true,
-                    modelNote = null,
-                )
-            }
-        }
+
+    @Test fun `a genus, and which one`() = shoot { Result(wasps, "mywasp.jpg") }
+
+    @Test fun `a species`() = shoot {
+        Result(outcome("Aglais io", 0.97f, null, "Aglais io" to 0.97f, "Aglais urticae" to 0.01f), "4535827.jpg")
     }
 
-    @Test
-    fun `a lone contender is asked about, not ignored`() {
-        // Yponomeuta at 71% held exactly one species below it and so was offered no question
-        // at all, while a family two taps earlier offered three. The screen has to read as a
-        // question with one card in it, not as a stray card.
-        paparazzi.snapshot {
-            LifeListTheme {
-                ResultScreen(
-                    answer = answer(700, "genus", 0.71f),
-                    isFirst = true,
-                    photos = listOf(yours),
-                    reference = reference,
-                    referenceCredit = null,
-                    article = article,
-                    choices = listOf(choice(1688020, "69%", 0.69f)),
-                    picked = null,
-                    onPick = {}, onKeep = {}, onAddPhoto = {}, onRetake = {}, onBack = {},
-                    onOpenPhoto = { _, _ -> }, onOpenTaxon = {}, onSearchAll = {}, onKeepBroader = {},
-                    kept = false,
-                    modelNote = null,
-                )
-            }
-        }
+    @Test fun `kept`() = shoot { Result(wasps, "mywasp.jpg", kept = true, named = id("Vespula germanica")) }
+
+    /** It used to show an invented answer here, under your own photograph. */
+    @Test fun `no model to ask`() = shoot {
+        Result(Outcome(null, "The photo model would not open. Your photo is safe, so name it yourself."), "blur.jpg")
     }
 
-    @Test
-    fun `several photographs of the same individual`() {
-        // Adding a second photo used to change nothing visible on this screen.
-        paparazzi.snapshot {
-            LifeListTheme {
-                ResultScreen(
-                    answer = answer(1688020, "species", 0.97f),
-                    isFirst = false,
-                    photos = listOf(yours, reference, yours),
-                    reference = reference,
-                    referenceCredit = ReferencePhotos.Credit("magnedylmer", "CC-BY-NC"),
-                    article = article,
-                    choices = emptyList(),
-                    picked = null,
-                    onPick = {}, onKeep = {}, onAddPhoto = {}, onRetake = {}, onBack = {},
-                    onOpenPhoto = { _, _ -> }, onOpenTaxon = {}, onSearchAll = {}, onKeepBroader = {},
-                    kept = false,
-                    modelNote = "Model 2026-08-18-full · 3 photos fused",
-                )
-            }
-        }
-    }
-
-    // -- a group, opened --------------------------------------------------------
-
-    @Test
-    fun `a group you can actually open`() {
-        val records = listOf(
-            record("a", 1688020, 1_755_000_000_000).copy(place = "Vanl\u00f8se, Copenhagen"),
-            record("b", 600, 1_754_000_000_000),
-            record("c", 1692898, 1_752_000_000_000).copy(place = "Amager F\u00e6lled"),
+    @Test fun `compare, with the question answered`() = shoot {
+        val clypeus = Narrow.RawCharacter(
+            "clypeus", "What does the face look like?",
+            listOf(
+                Narrow.RawOption("One black mark, like an anchor or dagger", listOf(id("Vespula vulgaris")), 0.85f),
+                Narrow.RawOption("Three small black dots", listOf(id("Vespula germanica")), 0.85f),
+            ),
+            "https://en.wikipedia.org/wiki/Vespula_germanica",
         )
-        paparazzi.snapshot {
-            LifeListTheme { GroupScreen(taxonomy, "Insects", records, onOpenRecord = {}) }
-        }
+        CompareScreen(
+            book, listOf(picture("mywasp.jpg")), wasps.candidates, id("Vespula germanica"),
+            Narrow.RawGuide("Vespula", "the face", listOf(clypeus)),
+            mapOf("clypeus" to "Three small black dots"), { _: Characters.Character, _ -> }, "Leave at genus", { _, _ -> }, {},
+        )
     }
 
-    @Test
-    fun `a name the user found themselves has no percentage to show`() {
-        // The model returned a confident species and it was the wrong moth — reported twice
-        // from real use. There is no model number behind a name someone searched out, and
-        // inventing one would be the exact overclaim this app exists to avoid.
-        paparazzi.snapshot {
-            LifeListTheme {
-                ResultScreen(
-                    answer = answer(1688020, "species", 0.94f),
-                    isFirst = true,
-                    photos = listOf(yours),
-                    reference = reference,
-                    referenceCredit = null,
-                    article = article,
-                    choices = emptyList(),
-                    picked = choice(1692898, null, null),
-                    onPick = {}, onKeep = {}, onAddPhoto = {}, onRetake = {}, onBack = {},
-                    onOpenPhoto = { _, _ -> }, onOpenTaxon = {}, onSearchAll = {}, onKeepBroader = {},
-                    kept = false,
-                    modelNote = null,
-                )
-            }
-        }
+    @Test fun `looking`() = shoot {
+        ThinkingScreen(picture("mywasp.jpg"), "Works without signal. Your photo is already saved.", {}, {})
     }
 
-    // -- the wait ---------------------------------------------------------------
-
-    @Test
-    fun `looking`() {
-        paparazzi.snapshot {
-            LifeListTheme { ThinkingScreen(yours, "On this phone. Nothing leaves it.") }
-        }
-    }
-
-    // -- listening --------------------------------------------------------------
-    //
-    // The audio path cannot be run off a phone, so what *can* be checked here is the one thing
-    // that has bitten every screen in this app: whether the layout survives its own content.
-    // A row carrying "against Willow Warbler, Wood Warbler" next to a confidence ring on a
-    // Pixel 5 is exactly the kind of line that gets truncated in a field in Denmark.
+    // -- listening -----------------------------------------------------------------------
 
     /**
      * A spectrogram filled by the real thing: synthetic birdsong through the real
@@ -659,209 +301,34 @@ class ScreenshotTest {
         return state
     }
 
-    private fun heard(
-        taxonId: Int,
-        name: String,
-        rank: String,
-        confidence: Float?,
-        detected: Float,
-        at: Float,
-        against: List<String> = emptyList(),
-        saved: Boolean = false,
-    ) = Heard(
-        taxonId, name, rank, confidence,
-        probability = confidence ?: detected,
-        detected = detected,
-        atSeconds = at,
-        alsoConsidered = against,
-        threshold = 0.70f, clipPath = "/clips/$taxonId.wav", saved = saved,
+    private fun heard(latin: String, rank: String, p: Float, sure: Boolean, saved: Boolean = false) = Heard(
+        id(latin), book.title(id(latin)), rank, p.takeIf { sure }, p, p, 12f, emptyList(), 0.82f, "/c.wav", saved,
     )
 
-    @Test
-    fun `a listening session with three birds`() {
-        paparazzi.snapshot {
-            LifeListTheme {
-                ListenScreen(
-                    spectrogram = sungInto(SpectrogramState()),
-                    thumbnailFor = { photo(Color.rgb(96, 84, 66), Color.rgb(38, 32, 24)) },
-                    listening = true,
-                    heard = listOf(
-                        heard(2490719, "Common Blackbird", "species", 0.94f, 0.94f, 12f),
-                        heard(
-                            2493047, "Phylloscopus", "genus", 0.81f, 0.48f, 35f,
-                            against = listOf("Willow Warbler", "Wood Warbler"),
-                        ),
-                        heard(1688020, "Speckled bush-cricket", "species", 0.77f, 0.77f, 51f, saved = true),
-                    ),
-                    elapsedSeconds = 55f,
-                    permission = true,
-                    modelReady = true,
-                    note = null,
-                    onStart = {}, onStop = {}, onSave = {},
-                )
-            }
-        }
-    }
-
-    @Test
-    fun `a detection the app will not commit to`() {
-        paparazzi.snapshot {
-            LifeListTheme {
-                ListenScreen(
-                    listening = true,
-                    heard = listOf(
-                        heard(2490719, "Common Blackbird", "unknown", null, 0.31f, 8f),
-                        heard(2482443, "Eurasian Magpie", "unknown", null, 0.66f, 31f),
-                        heard(9515886, "Northern Raven", "unknown", null, 0.12f, 44f),
-                    ),
-                    spectrogram = sungInto(SpectrogramState()),
-                    elapsedSeconds = 20f,
-                    permission = true,
-                    modelReady = true,
-                    note = null,
-                    onStart = {}, onStop = {}, onSave = {},
-                )
-            }
-        }
-    }
-
-    @Test
-    fun `nothing cleared the floor, so it says what it nearly heard`() {
-        // "Something I can clearly hear, and other apps get, and nothing pops up at all."
-        // "Nothing yet" was two different facts wearing one face: the model heard something and
-        // was not sure enough, or the species is not one of the 801 classes it carries — 98 of
-        // Denmark's 495 birds are not, and 5,385 of its 5,409 insects. A person in a garden
-        // cannot tell those apart. Three decimals can.
-        paparazzi.snapshot {
-            LifeListTheme {
-                ListenScreen(
-                    listening = true,
-                    heard = emptyList(),
-                    nearest = listOf(
-                        Nearest("Common Chiffchaff", "species", 0.021f),
-                        Nearest("Willow Warbler", "species", 0.014f),
-                        Nearest("Eurasian Blackcap", "species", 0.009f),
-                        Nearest("European Robin", "species", 0.004f),
-                        Nearest("Dunnock", "species", 0.002f),
-                    ),
-                    spectrogram = sungInto(SpectrogramState()),
-                    elapsedSeconds = 48f,
-                    permission = true,
-                    modelReady = true,
-                    note = null,
-                    onShareSample = {},
-                    canShareSample = true,
-                    onStart = {}, onStop = {}, onSave = {},
-                )
-            }
-        }
-    }
-
-    @Test
-    fun `narrowing a wasp the photograph could not settle`() {
-        // "I tried to ID a wasp today and couldn't." The camera names seven of Denmark's
-        // eleven Vespidae and stops at Vespula, because what separates vulgaris from
-        // germanica is on the clypeus and is not in a photograph taken from above (§95).
-        val vulgaris = 1311671
-        val germanica = 1311649
-        val clypeus = Characters.Character(
-            key = "clypeus",
-            prompt = "What does the face look like?",
-            options = listOf(
-                Characters.Option("One black mark, anchor- or dagger-shaped", listOf(vulgaris), 0.85f),
-                Characters.Option("Three small black dots", listOf(germanica), 0.85f),
+    @Test fun `listening`() = shoot {
+        ListenScreen(
+            spectrogram = sungInto(SpectrogramState()), listening = true, elapsedSeconds = 24f,
+            heard = listOf(
+                heard("Turdus merula", "species", 0.94f, true, saved = true),
+                heard("Cyanistes caeruleus", "species", 0.91f, true),
+                heard("Phylloscopus", "genus", 0.85f, true),
+                heard("Erithacus rubecula", "species", 0.62f, false),
             ),
-            source = "https://en.wikipedia.org/wiki/Vespula_germanica",
-            note = "The mark can appear broken, particularly in males, which makes the two " +
-                "look extremely similar — so this narrows the answer without settling it.",
+            permission = true, modelReady = true, note = null, onStart = {}, onStop = {}, onSave = {},
+            referenceFor = { "/r.opus" }, onKnow = {}, canShareSample = true, onShareSample = {},
         )
-        paparazzi.snapshot {
-            LifeListTheme {
-                Box(Modifier.background(MaterialTheme.colorScheme.background)) {
-                    NarrowSection(
-                        guide = Characters.Guide(1311631, "the face, from the front", listOf(clypeus)),
-                        differences = listOf(
-                            Narrow.RawDifference(
-                                germanica, "Vespula germanica",
-                                listOf("Unlike the common wasp, it has three tiny black dots on the clypeus."),
-                                "https://en.wikipedia.org/wiki/Vespula_germanica",
-                            ),
-                        ),
-                        fresh = true,
-                        candidates = listOf(vulgaris, germanica, 1311676),
-                        answered = mapOf("clypeus" to "Three small black dots"),
-                        onAnswer = { _, _ -> }, onAddPhoto = {},
-                    )
-                }
-            }
-        }
     }
 
-    @Test
-    fun `listening before the microphone has been allowed`() {
-        paparazzi.snapshot {
-            LifeListTheme {
-                ListenScreen(
-                    spectrogram = SpectrogramState(),
-                    listening = false,
-                    heard = emptyList(),
-                    elapsedSeconds = 0f,
-                    permission = false,
-                    modelReady = true,
-                    note = null,
-                    onStart = {}, onStop = {}, onSave = {},
-                )
-            }
-        }
+    @Test fun `listening, not allowed yet`() = shoot {
+        ListenScreen(
+            spectrogram = SpectrogramState(), listening = false, heard = emptyList(), elapsedSeconds = 0f,
+            permission = false, modelReady = true, note = null, onStart = {}, onStop = {}, onSave = {},
+            onOpenSettings = {},
+        )
     }
 
-    // -- what is behind a family's number ----------------------------------------
-
-    @Test
-    fun `a family opened to show what is found and what is not`() {
-        val progress = dk.lifelist.core.Families.Progress(
-            familyId = 600,
-            scientificName = "Tettigoniidae",
-            vernacularEn = "Katydids",
-            seen = 1,
-            total = 11,
-            source = dk.lifelist.core.Families.Source.DENMARK,
-        )
-        val members = listOf(
-            dk.lifelist.core.Families.Member(
-                1688020, "Leptophyes punctatissima", "Speckled bush-cricket", seen = true
-            ),
-            dk.lifelist.core.Families.Member(
-                1692898, "Tettigonia viridissima", "Great green bush-cricket", seen = false
-            ),
-            // No English name anywhere — 229 species are in this position, so the row has to
-            // read as a scientific name rather than as one that failed to load.
-            dk.lifelist.core.Families.Member(700, "Conocephalus fuscus", null, seen = false),
-        )
-
-        paparazzi.snapshot {
-            LifeListTheme {
-                androidx.compose.foundation.layout.Box(
-                    androidx.compose.ui.Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(20.dp)
-                ) {
-                    FamilyProgressRow(
-                        progress = progress,
-                        compact = true,
-                        members = members,
-                        expanded = true,
-                        onToggle = {},
-                        // Two of the three have a photograph and one does not, because a row
-                        // with no picture has to line up with the rows that have one.
-                        thumbnailFor = { taxonId ->
-                            if (taxonId == 700) null
-                            else photo(Color.rgb(108, 126, 78), Color.rgb(40, 52, 30))
-                        },
-                    )
-                }
-            }
-        }
+    private companion object {
+        /** Reading 14,541 species for each picture would be most of the time this takes. */
+        var shared: Book? = null
     }
 }

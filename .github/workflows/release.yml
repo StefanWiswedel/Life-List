@@ -113,8 +113,7 @@ jobs:
       - name: Fetch the BirdNET model
         run: |
           lifelist-birdnet-model --out app/src/main/assets/birdnet.onnx -v
-          cp shared/model/audio_taxonomy.json shared/model/birdnet_classes.json \
-             shared/model/occurrences.json app/src/main/assets/
+          cp shared/model/audio_taxonomy.json shared/model/birdnet_classes.json app/src/main/assets/
           ls -lh app/src/main/assets/birdnet.onnx
 
       # 3,462 CC-licensed photographs by named people. The index is committed; the bytes
@@ -130,7 +129,7 @@ jobs:
       # The model's own keep their 500 px plates above, because those get drawn full-width (§37).
       - name: Fetch the checklist photos
         run: |
-          cp shared/model/checklist.json app/src/main/assets/
+          cp shared/model/checklist.json shared/model/names.json app/src/main/assets/
           lifelist-reference-photos \
             --index shared/model/checklist_photos.json \
             --out app/src/main/assets/checklist \

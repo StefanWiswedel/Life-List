@@ -18,6 +18,7 @@ object Prefs {
 
     private const val FILE = "lifelist.settings"
     private const val TARGET = "target_accuracy"
+    private const val ASKED_WHERE = "asked_where"
     private const val BACKED_UP = "backed_up_at"
 
     /** What the person last asked for. 0.95 until they say otherwise. */
@@ -32,6 +33,14 @@ object Prefs {
             .edit()
             .putFloat(TARGET, target)
             .apply()
+    }
+
+    /** Whether the question about location has been put once. It is not put twice. */
+    fun askedWhere(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(ASKED_WHERE, false)
+
+    fun setAskedWhere(context: Context) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(ASKED_WHERE, true).apply()
     }
 
     /** When the list was last taken off the phone, or null if it never has been. */

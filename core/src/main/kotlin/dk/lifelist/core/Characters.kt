@@ -158,4 +158,27 @@ object Characters {
         if (total <= 0.0) return leafProbabilities.copyOf()
         return FloatArray(out.size) { (out[it] / total).toFloat() }
     }
+
+    /**
+     * Every answer given so far, folded into the model's numbers.
+     *
+     * Always from the numbers the model gave, never from the last result, so changing an answer
+     * replaces it instead of counting twice.
+     */
+    fun narrowAll(
+        taxonomy: Taxonomy,
+        leafProbabilities: FloatArray,
+        guide: Guide,
+        answers: Map<String, String>,
+    ): FloatArray =
+        guide.characters.filter { it.key in answers }.fold(leafProbabilities) { now, character ->
+            val chosen = answers.getValue(character.key)
+            if (character.options.none { it.label == chosen }) return@fold now
+            narrow(
+                now,
+                character.taxa.mapNotNull { id -> taxonomy.nodeOrNull(id)?.leafIndex?.let { id to it } }.toMap(),
+                character,
+                chosen,
+            )
+        }
 }

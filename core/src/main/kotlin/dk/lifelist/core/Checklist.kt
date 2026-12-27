@@ -66,6 +66,12 @@ class Checklist(
     /** A name for a taxon this checklist knows and the model does not. */
     fun nameOf(taxonId: Int): String? = species[taxonId]?.name ?: families[taxonId]?.name
 
+    /** The same list under better English names. */
+    fun renamed(english: Map<Int, String>): Checklist = if (english.isEmpty()) this else Checklist(
+        families.mapValues { (id, f) -> english[id]?.let { f.copy(vernacularEn = it) } ?: f },
+        species.mapValues { (id, s) -> english[id]?.let { s.copy(vernacularEn = it) } ?: s },
+    )
+
     companion object {
         val EMPTY = Checklist(emptyMap(), emptyMap())
     }

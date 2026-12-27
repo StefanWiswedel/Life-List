@@ -31,6 +31,8 @@ app/src/main/assets/birdnet.onnx
 # Copied from shared/audio/ and shared/model/ by the workflows.
 app/src/main/assets/reference-audio/
 app/src/main/assets/checklist.json
+app/src/main/assets/names.json
+app/src/main/assets/redlist.json
 app/src/main/assets/audio_taxonomy.json
 app/src/main/assets/birdnet_classes.json
 

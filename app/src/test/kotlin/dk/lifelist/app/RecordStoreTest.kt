@@ -115,6 +115,67 @@ class RecordStoreTest {
         assertNull(store.trouble)
     }
 
+    // -- not kept yet, and deleted --------------------------------------------------------
+
+    @Test fun `deleting can be undone after the app has been closed`() {
+        open().run { add(record("a")); add(record("b")); delete("a") }
+        val store = open()
+        assertEquals(listOf("b"), store.ids())
+        assertTrue(store.restoreDeleted("a"))
+        assertEquals(setOf("a", "b"), open().ids().toSet())
+        assertEquals(0, open().deleted.items.value.size)
+    }
+
+    @Test fun `a draft is not on the list until it is kept, and goes back if that is undone`() {
+        val store = open()
+        store.drafts.put(record("a"))
+        assertEquals(emptyList<String>(), open().ids())
+        assertEquals("a", open().drafts.items.value.single().record.id)
+        assertTrue(store.keep(record("a").copy(reason = "three dots")))
+        assertEquals("three dots", open().records.value.single().reason)
+        assertEquals(0, open().drafts.items.value.size)
+        assertTrue(store.unkeep("a"))
+        assertEquals(0 to 1, open().let { it.records.value.size to it.drafts.items.value.size })
+    }
+
+    @Test fun `a discarded draft comes back as a draft, not on to the list`() {
+        val store = open()
+        store.drafts.put(record("a"))
+        store.discardDraft("a")
+        assertEquals(0, open().drafts.items.value.size)
+        open().restoreDeleted("a")
+        assertEquals(0 to 1, open().let { it.records.value.size to it.drafts.items.value.size })
+    }
+
+    @Test fun `a recording is kept for as long as anything points at it`() {
+        val store = open()
+        val clip = store.saveClip(FloatArray(100), 32_000)
+        store.drafts.put(record("a").copy(clipPath = clip))
+        store.discardClips(listOf(clip))
+        assertTrue(java.io.File(clip).exists())
+        store.discardDraft("a")
+        store.discardClips(listOf(clip))
+        assertTrue("it can still be brought back", java.io.File(clip).exists())
+    }
+
+    @Test fun `after thirty days a deleted sighting is gone, and its files with it`() {
+        val store = open()
+        val clip = store.saveClip(FloatArray(100), 32_000)
+        store.deleted.put(record("old").copy(clipPath = clip), now = System.currentTimeMillis() - 31L * 86_400_000L)
+        store.deleted.put(record("new"))
+        assertEquals("new", open().deleted.items.value.single().record.id)
+        assertTrue(!java.io.File(clip).exists())
+    }
+
+    @Test fun `a damaged drafts file does not touch the list`() {
+        open().run { add(record("a")); drafts.put(record("b")) }
+        list.resolveSibling("not-kept-yet.json").writeText("{ half a fi")
+        val store = open()
+        assertEquals(listOf("a"), store.ids())
+        assertNull(store.trouble)
+        assertTrue(list.resolveSibling("not-kept-yet.json.damaged").exists())
+    }
+
     @Test fun `the oldest list format still opens`() {
         list.writeText("""[{"id":"a","taxonId":212,"observedAt":1,"photoPath":"/x/y.jpg"}]""")
         assertEquals(listOf("/x/y.jpg"), open().records.value.single().photoPaths)

@@ -5,12 +5,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import android.graphics.Bitmap
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,22 +17,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dk.lifelist.core.Taxonomy
@@ -101,8 +96,6 @@ fun ListenScreen(
     onPlay: (String) -> Unit = {},
     /** The bundled recording of a species, if this build has one. */
     referenceFor: (Int) -> String? = { null },
-    /** A small photograph of a species, if this build has one. */
-    thumbnailFor: (Int) -> Bitmap? = { null },
     /** The last ten seconds of sound. Null in a preview that has no microphone behind it. */
     spectrogram: SpectrogramState? = null,
     /** True while a clip is sounding and nothing is being identified. */
@@ -128,12 +121,35 @@ fun ListenScreen(
      */
     onShareSample: (() -> Unit)? = null,
     canShareSample: Boolean = false,
+    /** The way into a detection the app will not stand behind. */
+    onLook: (Heard) -> Unit = {},
+    /** "I know what I'm hearing": the last few seconds, under a name of your own. */
+    onKnow: (() -> Unit)? = null,
+    /** Set when the sound is for a sighting that already exists. */
+    attaching: String? = null,
+    onAskMicrophone: () -> Unit = {},
+    onOpenSettings: (() -> Unit)? = null,
+    onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Its own ground, rather than the Scaffold's. The palette is ink on paper and there is no
     // dark paper (Theme.kt); a screen that borrows its background is one container away from
     // rendering white text on grey, which is exactly what the first snapshot of it did.
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Top(
+            when {
+                attaching != null -> "A sound for $attaching"
+                listening -> "Listening"
+                heard.isNotEmpty() -> "Stopped"
+                else -> "Listen"
+            },
+            onBack,
+        ) {
+            if (listening || heard.isNotEmpty()) {
+                val s = elapsedSeconds.roundToInt()
+                Quiet("%d:%02d".format(s / 60, s % 60), Modifier.padding(end = 16.dp))
+            }
+        }
         // Pinned, not scrolled with the list. It is the only thing on the screen that says the
         // microphone is actually open, and it is no use once it has scrolled away.
         if (spectrogram != null) {
@@ -142,13 +158,13 @@ fun ListenScreen(
                 listening = listening,
                 elapsedSeconds = elapsedSeconds,
                 muted = muted,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
 
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (spectrogram == null) item { Level(listening, elapsedSeconds) }
@@ -181,24 +197,26 @@ fun ListenScreen(
             if (heard.isEmpty()) {
                 item { Empty(listening) }
                 if (nearest.isNotEmpty()) {
-                    item { FieldLabel("Closest it came") }
+                    item { Heading("Closest it came") }
                     item { Nearly(nearest) }
                 }
             } else {
-                item { FieldLabel("Heard so far") }
-                items(heard, key = { "${it.taxonId}-${it.atSeconds}" }) { entry ->
-                    val reference = referenceFor(entry.taxonId)
-                    HeardCard(
-                        entry,
-                        thumbnail = thumbnailFor(entry.taxonId),
-                        playing = playing == entry.clipPath && entry.clipPath != null,
-                        referencePlaying = reference != null && playing == reference,
-                        hasReference = reference != null,
-                        onSave = { onSave(entry) },
-                        onPlay = { entry.clipPath?.let(onPlay) },
-                        onPlayReference = { reference?.let(onPlay) },
-                    )
+                val (sure, unsure) = heard.partition { it.confidence != null || it.saved }
+                items(sure, key = { "${it.taxonId}" }) { entry ->
+                    HeardRow(entry, playing, referenceFor, attaching != null, onPlay, onSave, onLook)
                 }
+                if (unsure.isNotEmpty()) {
+                    item { Heading("Not sure enough", Modifier.padding(top = 10.dp)) }
+                    items(unsure, key = { "${it.taxonId}" }) { entry ->
+                        HeardRow(entry, playing, referenceFor, attaching != null, onPlay, onSave, onLook)
+                    }
+                }
+            }
+            if (onKnow != null) item {
+                Press(
+                    if (attaching != null) "Use the last ten seconds" else "I know what I'm hearing",
+                    onKnow, Modifier.fillMaxWidth(), enabled = canShareSample,
+                )
             }
 
             // Always here, not only when nothing was heard. At a floor of 0.03 almost any noise
@@ -222,21 +240,19 @@ fun ListenScreen(
             }
         }
 
-        Column(Modifier.padding(20.dp)) {
-            Button(
-                onClick = if (listening) onStop else onStart,
-                enabled = permission && modelReady,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (listening) "Stop listening" else "Listen")
-            }
+        Actions {
             if (!permission) {
                 Text(
                     "Life List needs the microphone to identify sound. It records only while " +
                         "this screen is listening, and nothing leaves the phone.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodySmall, color = Look.Soft,
+                )
+                Press("Allow the microphone", onAskMicrophone, Modifier.fillMaxWidth(), main = true)
+                onOpenSettings?.let { Press("Open phone settings", it, Modifier.fillMaxWidth(), small = true) }
+            } else {
+                Press(
+                    if (listening) "Stop" else if (heard.isEmpty()) "Listen" else "Listen again",
+                    if (listening) onStop else onStart, Modifier.fillMaxWidth(), main = true, enabled = modelReady,
                 )
             }
         }
@@ -343,94 +359,56 @@ private fun Empty(listening: Boolean) {
     }
 }
 
+/** One thing heard: listen to it, compare it, keep it. */
 @Composable
-private fun HeardCard(
+private fun HeardRow(
     entry: Heard,
-    thumbnail: Bitmap?,
-    playing: Boolean,
-    referencePlaying: Boolean,
-    hasReference: Boolean,
-    onSave: () -> Unit,
-    onPlay: () -> Unit,
-    onPlayReference: () -> Unit,
+    playing: String?,
+    referenceFor: (Int) -> String?,
+    attaching: Boolean,
+    onPlay: (String) -> Unit,
+    onSave: (Heard) -> Unit,
+    onLook: (Heard) -> Unit,
 ) {
-    Card(
-        shape = MaterialTheme.shapes.large,
-        // `surface` is the paper itself in this theme, so a card painted with it is invisible
-        // — which is exactly what the first render of this screen showed. Same white and the
-        // same 1dp as every other card in the app.
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // The bird, next to the claim about the bird. Sound identification is the case
-            // where you have not seen the thing, so a photograph is not decoration — it is the
-            // first way to tell whether the answer is plausible at all.
-            if (thumbnail != null) {
-                Image(
-                    bitmap = thumbnail.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(10.dp)),
-                )
-                Spacer(Modifier.width(13.dp))
-            }
+    val reference = remember(entry.taxonId) { referenceFor(entry.taxonId) }
+    val sure = entry.confidence != null
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Thumb(null, entry.taxonId, 56.dp)
+            Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
-                FieldLabel(if (entry.confidence == null) "Not sure enough" else entry.rank)
-                Spacer(Modifier.height(2.dp))
+                Text(entry.name, fontWeight = FontWeight.SemiBold)
+                // The number always, and the colour says whether the app will stand behind it. A
+                // bare refusal told a magpie at 0.77 and a raven at 0.12 apart not at all.
                 Text(
-                    entry.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontStyle = if (entry.rank == "species" || entry.rank == "genus") {
-                        FontStyle.Italic
-                    } else {
-                        FontStyle.Normal
+                    percent(entry.probability) + " sure" + when {
+                        sure && entry.rank != "species" -> " of the ${entry.rank}"
+                        sure -> ""
+                        else -> ", needs ${percent(entry.threshold)}"
                     },
+                    style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                    color = Look.standing(standing(entry.probability, entry.threshold)),
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    subtitle(entry),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Quiet(subtitle(entry))
             }
-            // The number always; the colour says whether the app will stand behind it. A bare
-            // dash told a magpie at 0.77 and a raven at 0.12 apart not at all.
-            ConfidenceRing(
-                fraction = entry.probability,
-                colour = Warm.standingColour(standing(entry.probability, entry.threshold)),
-                diameter = 52.dp,
-            )
-        }
-        Row(Modifier.padding(start = 8.dp, bottom = 4.dp)) {
-            // Playable whether or not the app was willing to name it. A refusal is exactly the
-            // case where you most want to hear what it heard and decide for yourself.
-            if (entry.clipPath != null) {
-                TextButton(onClick = onPlay) {
-                    Text(if (playing) "Stop" else "What it heard")
-                }
-            }
-            // The comparison, right where the doubt is. Hearing the two one after the other is
-            // how somebody settles a call they are not sure about — and it is offered on a
-            // refusal too, which is the case where the doubt is the whole point.
-            if (hasReference) {
-                TextButton(onClick = onPlayReference) {
-                    Text(if (referencePlaying) "Stop" else "The real thing")
-                }
-            }
-            if (entry.confidence != null) {
-                TextButton(onClick = onSave, enabled = !entry.saved) {
-                    Text(if (entry.saved) "Added to your list" else "Add to my list")
-                }
+            when {
+                entry.saved -> Text("Kept", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp))
+                attaching -> Press("Use", { onSave(entry) }, main = sure, small = true)
+                sure -> Press("Keep", { onSave(entry) }, main = true, small = true)
+                else -> Press("Look", { onLook(entry) }, small = true)
             }
         }
+        // Playable whether or not the app was willing to name it. A refusal is exactly the case
+        // where you most want to hear what it heard, and then the real thing, and decide.
+        Row(Modifier.padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            entry.clipPath?.let { clip ->
+                PlayButton("What you heard", playing == clip, Modifier.weight(1f)) { onPlay(clip) }
+            }
+            reference?.let { clip ->
+                PlayButton("Reference", playing == clip, Modifier.weight(1f)) { onPlay(clip) }
+            }
+        }
+        HorizontalDivider(color = Look.Line)
     }
 }
 

@@ -91,6 +91,7 @@ class RecordStore internal constructor(private val root: File) {
         val locationSource: String? = null,
         val notes: String? = null,
         val clipPath: String? = null,
+        val reason: String? = null,
     )
 
     private fun Stored.toRecord() = Record(
@@ -113,6 +114,7 @@ class RecordStore internal constructor(private val root: File) {
         },
         notes = notes,
         clipPath = clipPath?.let { settle(it, clips) },
+        reason = reason,
     )
 
     /** A list moved to another phone may name a directory that is spelled differently there. */
@@ -139,6 +141,7 @@ class RecordStore internal constructor(private val root: File) {
         locationSource = locationSource?.name,
         notes = notes,
         clipPath = clipPath,
+        reason = reason,
     )
 
     private var locked = false
@@ -296,7 +299,130 @@ class RecordStore internal constructor(private val root: File) {
     fun edit(id: String, how: (Record) -> Record): Boolean =
         change { all -> all.map { if (it.id == id) how(it) else it } }
 
-    fun delete(id: String): Boolean = change { all -> all.filterNot { it.id == id } }
+    // -- beside the list ------------------------------------------------------------------
+
+    /** Something put by, and when. [draft] if it had never been on the list. */
+    data class Put(val record: Record, val at: Long, val draft: Boolean = false)
+
+    @Serializable
+    private data class StoredPut(val record: Stored, val at: Long, val draft: Boolean = false)
+
+    /**
+     * A second, smaller file for things that are not sightings.
+     *
+     * Kept out of the list's own file on purpose. That one holds what somebody has seen and is
+     * the one file here that cannot be made again, so nothing optional is ever written into it.
+     */
+    inner class Shelf internal constructor(name: String) {
+        private val at = File(root, name)
+        private val _items = MutableStateFlow(read())
+        val items: StateFlow<List<Put>> = _items.asStateFlow()
+
+        private fun read(): List<Put> {
+            if (!at.exists()) return emptyList()
+            return runCatching {
+                json.decodeFromString(ListSerializer(StoredPut.serializer()), at.readText())
+                    .map { Put(it.record.toRecord(), it.at, it.draft) }
+            }.getOrElse {
+                runCatching { at.copyTo(File(root, "$name.damaged"), overwrite = true) }
+                emptyList()
+            }
+        }
+
+        private val name: String get() = at.name
+
+        fun change(transform: (List<Put>) -> List<Put>): Boolean = synchronized(lock) {
+            val next = transform(_items.value)
+            if (next == _items.value) return true
+            runCatching {
+                val payload = json.encodeToString(
+                    ListSerializer(StoredPut.serializer()),
+                    next.map { StoredPut(it.record.toStored(), it.at, it.draft) },
+                )
+                val temporary = File(root, "${at.name}.tmp")
+                FileOutputStream(temporary).use { it.write(payload.toByteArray()); it.fd.sync() }
+                Files.move(
+                    temporary.toPath(), at.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING,
+                )
+            }.isSuccess.also { if (it) _items.value = next }
+        }
+
+        fun put(
+            record: Record,
+            now: Long = System.currentTimeMillis(),
+            draft: Boolean = false,
+        ): Boolean = change { all -> all.filterNot { it.record.id == record.id } + Put(record, now, draft) }
+
+        fun edit(id: String, how: (Record) -> Record): Boolean =
+            change { all -> all.map { if (it.record.id == id) it.copy(record = how(it.record)) else it } }
+
+        fun take(id: String): Boolean = change { all -> all.filterNot { it.record.id == id } }
+
+        fun find(id: String): Record? = items.value.firstOrNull { it.record.id == id }?.record
+    }
+
+    /**
+     * Photographed or heard, and not decided about.
+     *
+     * Written the moment there is a photograph, before the model has looked at it. Leaving a
+     * screen used to be how a sighting was lost.
+     */
+    val drafts = Shelf("not-kept-yet.json")
+
+    /** Deleted, and still here for [KEEP_DELETED_DAYS]. */
+    val deleted = Shelf("recently-deleted.json")
+
+    init {
+        val cutoff = System.currentTimeMillis() - KEEP_DELETED_DAYS * 24L * 3_600_000L
+        val gone = deleted.items.value.filter { it.at < cutoff }.map { it.record }
+        if (gone.isNotEmpty() && deleted.change { all -> all.filter { it.at >= cutoff } }) forget(gone)
+    }
+
+    /** Off the list and into [deleted]. In that order: the copy exists before the original goes. */
+    fun delete(id: String): Boolean {
+        val record = records.value.firstOrNull { it.id == id } ?: return true
+        if (!deleted.put(record)) return false
+        return change { all -> all.filterNot { it.id == id } }.also { if (!it) deleted.take(id) }
+    }
+
+    /** Back to where it was deleted from. */
+    fun restoreDeleted(id: String): Boolean {
+        val (record, _, draft) = deleted.items.value.firstOrNull { it.record.id == id } ?: return false
+        if (draft) return drafts.put(record) && deleted.take(id)
+        return change { all -> if (all.any { it.id == id }) all else all + record } && deleted.take(id)
+    }
+
+    /** From "not kept yet" on to the list. On the list first, for the same reason. */
+    fun keep(record: Record): Boolean = add(record).also { if (it) drafts.take(record.id) }
+
+    /** Back again, for "Undo". */
+    fun unkeep(id: String): Boolean {
+        val record = records.value.firstOrNull { it.id == id } ?: return false
+        return drafts.put(record) && change { all -> all.filterNot { it.id == id } }
+    }
+
+    /** Discarding can be taken back too, for as long as deleting can. */
+    fun discardDraft(id: String): Boolean {
+        val record = drafts.find(id) ?: return true
+        return deleted.put(record, draft = true) && drafts.take(id)
+    }
+
+    fun find(id: String): Record? = records.value.firstOrNull { it.id == id } ?: drafts.find(id)
+
+    /** Change it wherever it is. A location can arrive after the sighting has been kept. */
+    fun editAnywhere(id: String, how: (Record) -> Record): Boolean =
+        if (drafts.find(id) != null) drafts.edit(id, how) else edit(id, how)
+
+    /** Every file some sighting, draft or deleted sighting still points at. */
+    private fun inUse(): Set<String> =
+        (records.value + drafts.items.value.map { it.record } + deleted.items.value.map { it.record })
+            .flatMap { it.photoPaths + listOfNotNull(it.clipPath) }.toSet()
+
+    private fun forget(gone: List<Record>) {
+        val used = inUse()
+        deleteFiles(gone.flatMap { it.photoPaths + listOfNotNull(it.clipPath) }.filter { it !in used })
+    }
 
     /**
      * The photographs behind a deleted record, once the undo window has closed.
@@ -318,7 +444,7 @@ class RecordStore internal constructor(private val root: File) {
 
     /** Clips from a listening session that no sighting ended up using. */
     fun discardClips(paths: Collection<String>) {
-        val used = records.value.mapNotNull { it.clipPath }.toSet()
+        val used = inUse()
         deleteFiles(paths.filter { it !in used })
     }
 
@@ -381,14 +507,14 @@ class RecordStore internal constructor(private val root: File) {
             return if (text.any { it in ",\"\n\r" }) "\"${text.replace("\"", "\"\"")}\"" else text
         }
         val when_ = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault())
-        val head = "date,name,scientific_name,rank,place,latitude,longitude,notes,determined_by,confidence,gbif_id"
+        val head = "date,name,scientific_name,rank,place,latitude,longitude,notes,determined_by,confidence,gbif_id,what_settled_it"
         return (listOf(head) + all.sortedBy { it.observedAt }.map { record ->
             val named = describe(record)
             listOf(
                 when_.format(Instant.ofEpochMilli(record.observedAt)), named.name, named.scientific,
                 named.rank, record.place, record.latitude, record.longitude, record.notes,
                 if (record.determinedBy == Determiner.USER) "you" else record.modelVersion,
-                record.confidence, record.taxonId,
+                record.confidence, record.taxonId, record.reason,
             ).joinToString(",") { cell(it) }
         }).joinToString("\r\n", postfix = "\r\n")
     }
@@ -460,6 +586,9 @@ class RecordStore internal constructor(private val root: File) {
     }
 
     companion object {
+        /** How long a deleted sighting can be brought back. */
+        const val KEEP_DELETED_DAYS = 30
+
         /** How many days' copies to keep. */
         const val DAILY = 14
         private const val LIST = "life-list.json"

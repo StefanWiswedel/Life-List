@@ -75,6 +75,13 @@ data class Record(
      * what the rest of this app does. 320 KB, less than one of the photographs.
      */
     val clipPath: String? = null,
+    /**
+     * What settled it, in the words of whoever settled it.
+     *
+     * "Face: three small dots." An answer to one of the app's questions used to be thrown away
+     * the moment it was given, which left a determination nobody could check later.
+     */
+    val reason: String? = null,
 ) {
     /** The photograph that stands for this record. */
     val photoPath: String? get() = photoPaths.firstOrNull()

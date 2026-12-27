@@ -1,18 +1,31 @@
 package dk.lifelist.app
 
+import android.Manifest
+import android.app.Activity
+import android.content.ClipData
 import android.content.Intent
-import androidx.compose.ui.test.assertIsDisplayed
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
-import androidx.test.espresso.Espresso
+import dk.lifelist.core.Determiner
+import dk.lifelist.core.Record
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -24,10 +37,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The app itself, launched.
+ * The app itself, launched, and used the way somebody uses it.
  *
- * No model, because it is not in the repository. What it proves is that the pieces are joined
- * up: a sighting goes in by name, opens, takes a note, and is on the disk.
+ * No models, because they are not in the repository, which is itself worth testing: this is
+ * the build that used to answer with an invented butterfly.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -37,86 +50,304 @@ class WholeAppTest {
     @get:Rule val app = createAndroidComposeRule<MainActivity>()
 
     private fun store() = RecordStore.of(app.activity)
+    private fun list() = store().records.value
+    private fun waiting() = store().drafts.items.value
 
-    private fun waitFor(text: String) = app.waitUntil(20_000) {
+    private fun there(text: String) =
         app.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(text: String) = app.waitUntil(30_000) { there(text) }
+
+    /** For looking at. Written where LIFELIST_SHOTS says, if it says anywhere. */
+    private fun shot(name: String) {
+        val folder = System.getenv("LIFELIST_SHOTS") ?: return
+        app.waitForIdle()
+        Thread.sleep(400) // photographs arrive from another thread
+        app.waitForIdle()
+        runCatching {
+            File(folder, "$name.png").outputStream().use {
+                val view = app.activity.window.decorView
+                val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                app.runOnUiThread { view.draw(android.graphics.Canvas(bitmap)) }
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
     }
+
+    private fun tap(text: String) =
+        app.onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performClick()
+
+    private fun back() = app.runOnUiThread { app.activity.onBackPressedDispatcher.onBackPressed() }
 
     /** The store outlives an activity on purpose, and so it outlives a test. */
     @Before fun empty() {
+        assumeTrue("needs shared/model/checklist.json in the assets", ChecklistAssets.ASSET in assets())
         store().change { emptyList() }
-    }
-
-    private fun addByName(typed: String, latin: String) {
-        waitFor("on your list")
-        app.onNodeWithContentDescription(BY_NAME, useUnmergedTree = true).performClick()
-        waitFor("What did you see?")
-        app.onNode(hasSetTextAction()).performTextInput(typed)
-        app.waitUntil(20_000) {
-            app.onAllNodes(hasText(latin, substring = true) and !hasSetTextAction())
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        app.onNode(
-            hasText(latin, substring = true) and hasClickAction() and !hasSetTextAction()
-        ).performClick()
-        waitFor("you, without the model")
-    }
-
-    private fun openNotes() {
-        app.onNodeWithText("Edit date, place or notes").performScrollTo().performClick()
-        waitFor("Edit sighting")
-        app.onNode(hasSetTextAction() and hasText("Notes")).performTextInput("three on the canal")
-    }
-
-    @Test fun `a species added by name can be opened, noted and found again`() {
-        addByName("Mallard", "Anas platyrhynchos")
-        openNotes()
-        app.onNodeWithText("Save").performScrollTo().performClick()
-        waitFor("three on the canal")
-        assertEquals("three on the canal", store().records.value.single().notes)
-    }
-
-    @Test fun `pressing back while writing a note keeps the note`() {
-        addByName("Mallard", "Anas platyrhynchos")
-        openNotes()
-        Espresso.pressBack() // the keyboard, or the sheet
-        app.waitForIdle()
-        if (store().records.value.single().notes == null) Espresso.pressBack()
-        app.waitUntil(5_000) { store().records.value.single().notes == "three on the canal" }
-    }
-
-    /** Neither is a bird the camera can name. Both used to be "Not in this model". */
-    @Test fun `a buzzard has a name, and goes with the birds`() {
-        assumeTrue("needs the audio taxonomy asset", Listener.TAXONOMY_ASSET in assets())
-        addByName("Buteo buteo", "Buteo buteo")
-        app.onNode(hasText("Not in this model")).assertDoesNotExist()
-        Espresso.pressBack()
-        waitFor("Birds")
-    }
-
-    /** A click beetle with no common name, that neither model has heard of. */
-    @Test fun `a species only the Danish list knows can be added`() {
-        assumeTrue("needs the checklist asset", ChecklistAssets.ASSET in assets())
-        val list = ChecklistAssets(app.activity).checklist.species.values
-        val camera = TaxonomyAssets.loadTaxonomy(app.activity)
-        val obscure = list.first { it.vernacularEn == null && it.taxonId !in camera }
-        addByName(obscure.scientificName, obscure.scientificName)
-        assertEquals(obscure.taxonId, store().records.value.single().taxonId)
+        store().drafts.change { emptyList() }
+        store().deleted.change { emptyList() }
+        Prefs.setAskedWhere(app.activity)
+        waitFor("species found")
     }
 
     private fun assets() = app.activity.assets.list("").orEmpty()
 
+    private fun type(text: String) = app.onNode(hasSetTextAction()).performTextInput(text)
+
+    private fun addByName(typed: String, latin: String) {
+        tap("Name")
+        waitFor("What did you see?")
+        type(typed)
+        // The row, not the box it was typed into.
+        val row = hasText(latin, substring = true) and hasClickAction() and !hasSetTextAction() and
+            !hasText("Not sure which", substring = true)
+        app.waitUntil(30_000) { app.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        app.onAllNodes(row).onFirst().performClick()
+        app.waitUntil(10_000) { list().isNotEmpty() }
+    }
+
+    // -- finding -------------------------------------------------------------------------
+
+    /** "Even though I wrote seven, it only picks up the ladybird if I put a space after." */
+    @Test fun `the ladybird is there while seven is still being typed`() {
+        tap("Find any species")
+        waitFor("Find a species")
+        for (letter in "seven") type("$letter")
+        waitFor("Seven-spot Ladybird")
+        shot("find-seven")
+        app.onNode(hasSetTextAction()).performTextClearance()
+        type("sols")
+        waitFor("Eurasian Blackbird")
+        waitFor("Solsort")
+        shot("find-sols")
+        app.onNode(hasSetTextAction()).performTextClearance()
+        type("warbler")
+        waitFor("Leaf warblers")
+        shot("find-warbler")
+    }
+
+    @Test fun `from the home screen down to a species, on to the list, and back`() {
+        app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Insects"))
+        tap("Insects")
+        waitFor("Coleoptera")
+        app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Beetles"))
+        tap("Beetles")
+        waitFor("Coccinellidae")
+        tap("Coccinellidae")
+        waitFor("Seven-spot Ladybird")
+        tap("Seven-spot Ladybird")
+        waitFor("I saw this")
+        tap("I saw this")
+        app.waitUntil(5_000) { list().size == 1 }
+        waitFor("Your sightings")
+        shot("species-logged")
+        back(); waitFor("1 of 37 found")
+        back(); waitFor("1 of 1,441 found")
+        back(); waitFor("1 species found")
+        assertTrue("the drawer is still open", there("Coleoptera"))
+    }
+
+    // -- adding --------------------------------------------------------------------------
+
+    @Test fun `adding by name can be taken back`() {
+        addByName("Mallard", "Anas platyrhynchos")
+        waitFor("Mallard added")
+        tap("Undo")
+        app.waitUntil(5_000) { list().isEmpty() }
+        assertEquals(1, store().deleted.items.value.size)
+    }
+
+    /** Neither is a bird the camera can name. Both used to be "Not in this model". */
+    @Test fun `a buzzard has a name, and goes with the birds`() {
+        addByName("Buteo buteo", "Buteo buteo")
+        waitFor("Common Buzzard")
+        waitFor("1 of 495 found")
+    }
+
+    /** A click beetle with no common name, that neither model has heard of. */
+    @Test fun `a species only the Danish list knows can be added`() {
+        val camera = TaxonomyAssets.loadTaxonomy(app.activity)
+        val obscure = ChecklistAssets(app.activity).checklist.species.values
+            .first { it.vernacularEn == null && it.taxonId !in camera }
+        addByName(obscure.scientificName, obscure.scientificName)
+        assertEquals(obscure.taxonId, list().single().taxonId)
+    }
+
+    @Test fun `some kind of warbler is kept as a bird, with the word on it`() {
+        tap("Name")
+        waitFor("What did you see?")
+        type("warbler")
+        waitFor("Not sure which?")
+        tap("Not sure which?")
+        waitFor("What kind of thing was it?")
+        shot("lookalikes-groups")
+        tap("Birds")
+        waitFor("Keep it as birds")
+        tap("Keep it as birds")
+        app.waitUntil(5_000) { list().size == 1 }
+        assertEquals("warbler" to 212, list().single().let { it.notes to it.taxonId })
+    }
+
+    // -- a photograph, and no model ------------------------------------------------------
+
+    private fun photograph(n: Int = 1): List<Uri> = (1..n).map {
+        val file = File(app.activity.cacheDir, "picked$it.jpg")
+        file.outputStream().use { out ->
+            Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(90, 120 + 40 * it, 60)) }
+                .compress(Bitmap.CompressFormat.JPEG, 90, out)
+        }
+        Uri.fromFile(file)
+    }
+
+    private fun pick(n: Int = 1) {
+        shadowOf(app.activity.application).grantPermissions(
+            Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_MEDIA_LOCATION,
+        )
+        tap("Photo")
+        waitFor("Gallery")
+        shot("camera")
+        tap("Gallery")
+        app.waitForIdle()
+        val asked = shadowOf(app.activity).nextStartedActivityForResult
+        val uris = photograph(n)
+        val result = Intent().apply {
+            clipData = ClipData.newRawUri(null, uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+        }
+        app.runOnUiThread { shadowOf(app.activity).receiveResult(asked.intent, Activity.RESULT_OK, result) }
+    }
+
+    @Test fun `without a model there is no answer, and never a made-up one`() {
+        assumeTrue("a build with the photo model in it", "lifelist.onnx" !in assets())
+        pick()
+        waitFor("No answer this time")
+        shot("no-model")
+        waitFor("This build has no photo model")
+        for (invented in listOf("Tortoiseshell", "Mallard", "Carabus", "%")) assertTrue(invented, !there(invented))
+        assertEquals("already safe", 1, waiting().size)
+
+        back()
+        waitFor("Saved in Not kept yet")
+        waitFor("1 not kept yet")
+        shot("home-waiting")
+        assertTrue(list().isEmpty())
+        tap("1 not kept yet")
+        waitFor("Not named yet")
+        tap("Not named yet")
+        waitFor("No answer this time")
+        tap("Insects")
+        app.waitUntil(5_000) { list().size == 1 && waiting().isEmpty() }
+        waitFor("On your list")
+        shot("kept")
+        val kept = list().single()
+        assertEquals(216 to Determiner.USER, kept.taxonId to kept.determinedBy)
+        assertNull(kept.confidence)
+        assertTrue(File(kept.photoPaths.single()).exists())
+
+        tap("Undo")
+        app.waitUntil(5_000) { list().isEmpty() && waiting().size == 1 }
+    }
+
+    @Test fun `naming the photograph yourself puts that name on it`() {
+        assumeTrue("lifelist.onnx" !in assets())
+        pick()
+        waitFor("No answer this time")
+        tap("Name it")
+        waitFor("What is it?")
+        type("grey heron")
+        waitFor("Ardea cinerea")
+        app.onAllNodes(hasText("Ardea cinerea", substring = true) and hasClickAction() and !hasSetTextAction()).onFirst().performClick()
+        waitFor("You named it")
+        tap("Keep")
+        app.waitUntil(5_000) { list().size == 1 }
+        assertEquals(1, list().single().photoPaths.size)
+        tap("Open sighting")
+        waitFor("Changes save by themselves")
+        shot("sighting")
+    }
+
+    @Test fun `two animals from the gallery are two sightings`() {
+        assumeTrue("lifelist.onnx" !in assets())
+        pick(2)
+        waitFor("Do they show the same thing?")
+        shot("two")
+        tap("No, 2 sightings")
+        waitFor("No answer this time")
+        app.waitUntil(5_000) { waiting().size == 2 }
+        tap("Birds")
+        waitFor("Next, your other photo")
+        tap("Next, your other photo")
+        waitFor("No answer this time")
+        tap("Insects")
+        app.waitUntil(5_000) { list().size == 2 && waiting().isEmpty() }
+        assertEquals(listOf(212, 216), list().map { it.taxonId }.sorted())
+    }
+
+    // -- changing ------------------------------------------------------------------------
+
+    private fun wasp(): Record {
+        val genus = TaxonomyAssets.loadTaxonomy(app.activity).nodes.values.first { it.scientificName == "Vespula" }.taxonId
+        val record = Record(
+            id = "wasp", taxonId = genus, observedAt = System.currentTimeMillis() - 86_400_000L,
+            threshold = 0.7f, modelVersion = "test", determinedBy = Determiner.MODEL, confidence = 0.96f,
+        )
+        store().add(record)
+        return record
+    }
+
+    @Test fun `a genus is settled, and can go back to what the app said`() {
+        val before = wasp()
+        waitFor("Vespula wasps")
+        tap("Vespula wasps")
+        waitFor("Species still open")
+        tap("Work out the species")
+        waitFor("Danish species in Vespula wasps")
+        shot("rename")
+        tap("Vespula germanica")
+        waitFor("Now German Wasp")
+        val settled = list().single()
+        assertEquals(before.taxonId to Determiner.USER, settled.refinedFrom to settled.determinedBy)
+        assertEquals("the app's number is kept", 0.96f, settled.confidence)
+        app.onNodeWithText("Change identification").performScrollTo().performClick()
+        waitFor("Back to what the app said")
+        tap("Back to what the app said")
+        app.waitUntil(5_000) { list().single().taxonId == before.taxonId }
+        assertEquals(Determiner.MODEL to null, list().single().let { it.determinedBy to it.refinedFrom })
+    }
+
+    @Test fun `a note is kept without a save button, whichever way you leave`() {
+        wasp()
+        waitFor("Vespula wasps")
+        tap("Vespula wasps")
+        waitFor("Changes save by themselves")
+        app.onNode(hasSetTextAction() and hasText("Notes")).performScrollTo().performTextInput("three on the canal")
+        back()
+        app.waitUntil(5_000) { list().single().notes == "three on the canal" }
+    }
+
+    @Test fun `a deleted sighting can be brought back after the message has gone`() {
+        wasp()
+        waitFor("Vespula wasps")
+        tap("Vespula wasps")
+        waitFor("Changes save by themselves")
+        app.onNodeWithContentDescription("More").performClick()
+        tap("Delete this sighting")
+        app.waitUntil(5_000) { list().isEmpty() }
+        waitFor("0 species found")
+        tap("My sightings")
+        waitFor("Recently deleted")
+        shot("deleted")
+        tap("Bring back")
+        app.waitUntil(5_000) { list().size == 1 }
+        assertEquals("wasp", list().single().id)
+    }
+
+    // -- the rest ------------------------------------------------------------------------
+
     @Test fun `backing up asks where to put the file`() {
-        waitFor("on your list")
-        app.onNodeWithContentDescription("Back up and restore").performClick()
-        app.onNodeWithText("Never backed up").assertIsDisplayed()
-        app.onNodeWithText("Back up my list").performClick()
+        app.onNodeWithContentDescription("Settings and backup").performClick()
+        waitFor("Never backed up")
+        tap("Back up my list")
         app.waitForIdle()
         val asked = shadowOf(app.activity).nextStartedActivityForResult.intent
         assertEquals(Intent.ACTION_CREATE_DOCUMENT, asked.action)
-    }
-
-    private companion object {
-        const val BY_NAME = "Add a species by name"
     }
 }

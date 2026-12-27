@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTextApi::class)
+
 package dk.lifelist.app
 
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -7,157 +9,128 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
- * The theme, as a *Material 3 theme* rather than a private palette.
+ * White, ink, and one strong colour per kind of life.
  *
- * The first version defined its own colours and its own buttons and then handed neither to
- * `MaterialTheme`, so every M3 component that did get used — `Slider`, `Text` — drew from
- * defaults that had nothing to do with the rest of the screen, and everything else was
- * hand-rolled `Box`es. That is the specific reason it "felt like a web app": Android's own
- * chrome was never involved, so none of the platform's shared vocabulary showed up. Ripples
- * were missing, elevation was missing, touch targets were whatever padding happened to be.
+ * The photographs are the colour in this app, and the old cream-and-rust paper tinted every one
+ * of them. Colour now means exactly one thing: which group you are looking at. Anything you can
+ * press is ink, so a red button never has to be told apart from a crustacean.
  *
- * Same palette, then, but expressed as a real `ColorScheme`, so a `Button` is a Material
- * button that happens to be rust, and it behaves like every other button on the phone.
- *
- * Light only, on purpose: the visual argument is ink on paper and there is no dark paper.
- * Dynamic colour is likewise refused — `ColorScheme.fromSeed` off the wallpaper would make
- * this look like every other Android 12+ app, and the warm palette *is* the identity.
+ * Light only, still. It is used outdoors in daylight.
  */
-object Warm {
-    val Paper = Color(0xFFFBF7F0)
-    val Card = Color(0xFFFFFFFF)
-    val Ink = Color(0xFF2A2621)
-    val Soft = Color(0xFF7A736A)
-    val Rust = Color(0xFFC2603A)
-    val RustDeep = Color(0xFF8F3F22)
-    val RustPale = Color(0xFFF6E2D9)
-    val Ochre = Color(0xFFD9A339)
+object Look {
+    val Ink = Color(0xFF15181C)
+    val Soft = Color(0xFF525A63)
+    val Line = Color(0xFFDDE1E5)
+    val Sunk = Color(0xFFF1F3F5)
+    /** The edge of anything that can be pressed or typed in. 3:1 on white. */
+    val Edge = Color(0xFF858D96)
+    /** Something waiting for you. */
+    val Note = Color(0xFFFFF4D6)
+    val Unsure = Color(0xFF4A5158)
+    val Dark = Color(0xFF0D0F11)
+    val Bad = Color(0xFFA32A22)
 
-    /**
-     * The hedge colour, and the only thing it is ever used for.
-     *
-     * Ochre reads well as a bar or a ring and badly as 12sp text on paper, so the darker
-     * Amber carries any word that has to be read. One meaning, two weights — not two colours
-     * competing for the same job, which is part of why the old screen felt busy.
-     */
-    val Amber = Color(0xFFC98A1E)
-    val OchrePale = Color(0xFFF8EBCF)
-    val Sage = Color(0xFF7C8471)
-
-    /**
-     * "Not close", and the only thing it is ever used for.
-     *
-     * Deliberately not Rust. Rust is every button and every link in this app, so a ring in it
-     * would read as something to press. Clay is darker, redder and used nowhere else, which is
-     * what lets three rings on one screen be read at a glance.
-     */
-    val Clay = Color(0xFFA33A2B)
-    val Moss = Color(0xFF4E6151)
-    val Line = Color(0xFFEDE6DA)
-    val Sand = Color(0xFFF3EADC)
+    val Clears = Color(0xFF2C6636)
+    val Near = Color(0xFF9A6A00)
+    val Short = Color(0xFFA32A22)
 
     /** How a score stands against the bar it had to clear (§75). */
-    fun standingColour(standing: dk.lifelist.core.Standing): Color = when (standing) {
-        dk.lifelist.core.Standing.CLEARS -> Sage
-        dk.lifelist.core.Standing.NEAR -> Ochre
-        dk.lifelist.core.Standing.SHORT -> Clay
+    fun standing(standing: dk.lifelist.core.Standing): Color = when (standing) {
+        dk.lifelist.core.Standing.CLEARS -> Clears
+        dk.lifelist.core.Standing.NEAR -> Near
+        dk.lifelist.core.Standing.SHORT -> Short
     }
 
-    /** Green when the answer is a species; amber when the app stopped short on purpose. */
-    fun ringColour(kind: dk.lifelist.core.AnswerKind): Color = when (kind) {
-        dk.lifelist.core.AnswerKind.LEAF -> Sage
-        dk.lifelist.core.AnswerKind.INDETERMINATE, dk.lifelist.core.AnswerKind.HIGHER_RANK -> Ochre
-        dk.lifelist.core.AnswerKind.UNIDENTIFIED -> Soft
-    }
+    private val groups = mapOf(
+        "Birds" to Color(0xFF17527F), "Insects" to Color(0xFF8F5200),
+        "Plants" to Color(0xFF2C6636), "Fungi" to Color(0xFF7A2F52),
+        "Mammals" to Color(0xFF8A3F22), "Arachnids" to Color(0xFF5E3B78),
+        "Fish" to Color(0xFF2B4C9B), "Molluscs" to Color(0xFF74563A),
+        "Amphibians" to Color(0xFF0F665F), "Reptiles" to Color(0xFF5B6320),
+        "Crustaceans" to Color(0xFFA33838), "Worms" to Color(0xFF8C4A5E),
+    )
+
+    /** White text on any of these is 5:1 or better. */
+    fun group(label: String?): Color = groups[label] ?: Unsure
 }
 
-private val Scheme = lightColorScheme(
-    primary = Warm.Rust,
-    onPrimary = Color.White,
-    primaryContainer = Warm.RustPale,
-    onPrimaryContainer = Warm.RustDeep,
-    secondary = Warm.Moss,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE2E7DD),
-    onSecondaryContainer = Color(0xFF2E3A2F),
-    tertiary = Warm.Ochre,
-    onTertiary = Color(0xFF3A2C08),
-    tertiaryContainer = Warm.OchrePale,
-    onTertiaryContainer = Color(0xFF4A3708),
-    background = Warm.Paper,
-    onBackground = Warm.Ink,
-    surface = Warm.Paper,
-    onSurface = Warm.Ink,
-    surfaceVariant = Warm.Sand,
-    onSurfaceVariant = Warm.Soft,
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFDFAF5),
-    surfaceContainer = Color(0xFFF6F1E8),
-    surfaceContainerHigh = Color(0xFFF1EADF),
-    surfaceContainerHighest = Color(0xFFEBE3D6),
-    outline = Color(0xFFC9BFAF),
-    outlineVariant = Warm.Line,
-    error = Color(0xFF9B2C1E),
-    errorContainer = Color(0xFFF9E0DB),
-    onErrorContainer = Color(0xFF5C160C),
+private fun grotesk(weight: Int) = Font(
+    R.font.schibsted, FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
-/**
- * Serif for names, sans for everything that is not a name.
- *
- * A binomial is set in a serif in every field guide ever printed, and the app leans on that;
- * running the interface chrome in the same face would just look like a website from 2006.
- * Platform families rather than bundled files — shipping EB Garamond is an APK-size and
- * licensing decision, not a layout one.
- */
-private val Serif = FontFamily.Serif
-private val Sans = FontFamily.SansSerif
+val Sans = FontFamily(grotesk(400), grotesk(500), grotesk(600), grotesk(700))
 
-private val WarmTypography = Typography().let { d ->
-    d.copy(
-        displaySmall = d.displaySmall.copy(fontFamily = Serif, fontWeight = FontWeight.SemiBold),
-        headlineLarge = d.headlineLarge.copy(fontFamily = Serif, fontWeight = FontWeight.SemiBold),
-        headlineMedium = TextStyle(
-            fontFamily = Serif, fontSize = 27.sp, lineHeight = 33.sp,
-            fontWeight = FontWeight.SemiBold, color = Warm.Ink,
-        ),
-        headlineSmall = d.headlineSmall.copy(fontFamily = Serif, fontWeight = FontWeight.SemiBold),
-        titleLarge = d.titleLarge.copy(fontFamily = Serif, fontWeight = FontWeight.SemiBold),
-        titleMedium = d.titleMedium.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold),
-        titleSmall = d.titleSmall.copy(fontFamily = Sans),
-        bodyLarge = d.bodyLarge.copy(fontFamily = Sans, lineHeight = 24.sp),
-        bodyMedium = d.bodyMedium.copy(fontFamily = Sans),
-        bodySmall = d.bodySmall.copy(fontFamily = Sans),
-        labelLarge = d.labelLarge.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold),
-        labelMedium = d.labelMedium.copy(fontFamily = Sans),
-        labelSmall = d.labelSmall.copy(fontFamily = Sans, letterSpacing = 0.8.sp),
+/** Scientific names, and nothing else. */
+val Serif = FontFamily(
+    Font(
+        R.font.newsreader_italic, FontWeight.Normal, FontStyle.Italic,
+        variationSettings = FontVariation.Settings(FontVariation.weight(400)),
     )
-}
+)
 
-/** The Latin name, wherever it appears. Serif, quieter than the common name above it. */
-val LatinStyle = TextStyle(fontFamily = Serif, fontSize = 15.sp, color = Warm.Soft)
+private val Scheme = lightColorScheme(
+    primary = Look.Ink, onPrimary = Color.White,
+    primaryContainer = Look.Sunk, onPrimaryContainer = Look.Ink,
+    secondary = Look.Ink, onSecondary = Color.White,
+    secondaryContainer = Look.Sunk, onSecondaryContainer = Look.Ink,
+    tertiary = Look.Near, onTertiary = Color.White,
+    tertiaryContainer = Look.Note, onTertiaryContainer = Look.Ink,
+    background = Color.White, onBackground = Look.Ink,
+    surface = Color.White, onSurface = Look.Ink,
+    surfaceVariant = Look.Sunk, onSurfaceVariant = Look.Soft,
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White,
+    surfaceContainer = Color.White, surfaceContainerHigh = Color.White,
+    surfaceContainerHighest = Look.Sunk,
+    outline = Look.Soft, outlineVariant = Look.Line,
+    error = Look.Bad, errorContainer = Color(0xFFFBE4E1), onErrorContainer = Color(0xFF5C160C),
+)
 
-private val WarmShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+private fun text(size: Int, line: Int, weight: Int, tight: Float = 0f) = TextStyle(
+    fontFamily = Sans, fontSize = size.sp, lineHeight = line.sp,
+    fontWeight = FontWeight(weight), letterSpacing = tight.em,
+)
+
+private val Type = Typography(
+    displaySmall = text(34, 36, 700, -0.02f),
+    headlineLarge = text(30, 33, 700, -0.02f),
+    headlineMedium = text(30, 33, 700, -0.02f),
+    headlineSmall = text(25, 29, 700, -0.015f),
+    titleLarge = text(22, 26, 700, -0.01f),
+    titleMedium = text(18, 24, 600),
+    titleSmall = text(16, 22, 600),
+    bodyLarge = text(16, 23, 400),
+    bodyMedium = text(16, 23, 400),
+    bodySmall = text(14, 19, 400),
+    labelLarge = text(16, 20, 600),
+    labelMedium = text(14, 18, 600),
+    labelSmall = text(13, 17, 500),
+)
+
+/** Scientific names. Set a little larger, because this face is small for its size. */
+val LatinStyle = TextStyle(
+    fontFamily = Serif, fontStyle = FontStyle.Italic, fontSize = 17.sp, lineHeight = 21.sp,
+)
+
+private val Corners = Shapes(
+    extraSmall = RoundedCornerShape(3.dp), small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(8.dp), large = RoundedCornerShape(10.dp),
+    extraLarge = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp),
 )
 
 @Composable
 fun LifeListTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = Scheme,
-        typography = WarmTypography,
-        shapes = WarmShapes,
-        content = content,
-    )
+    MaterialTheme(colorScheme = Scheme, typography = Type, shapes = Corners, content = content)
 }

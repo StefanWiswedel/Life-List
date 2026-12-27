@@ -39,7 +39,11 @@ When trading off, trade in favour of a record being keepable at the rank the evi
 | stage 6 (`export.py`) | written; **one 350 MB fp32 file, pixels → logits**, §21–22 |
 | stage 5 (eval) | `evaluation.py` — per-group table and a threshold sweep (§41) |
 | iNat→GBIF bridge | `lifelist-bridge` → `shared/model/taxon_bridge.json`; stage 4 needs no dumps (§42) |
-| `app/` — Android | **one surface**: home is the list, camera is one button (§32) |
+| `app/` — Android | **home is the tree**: thirteen groups, your last finds above, Photo / Sound / Name below (§98) |
+| getting about | one stack of `Place`s; Back is always the last page, at the same spot in it (§98) |
+| not kept yet | a photograph is saved as a draft before the model sees it; deleted sightings last 30 days (§98) |
+| looking a name up | `Finder` — English, Danish, Latin, from the second letter, forgiving (§98) |
+| Danish names | **9,910 of 14,541 species**, `shared/model/names.json`, shown on the species page (§98) |
 | screens | rendered on the JVM by Paparazzi — `./gradlew :app:recordPaparazziDebug` (§33) |
 | records | editable: settle the species later, add photos, place names, camera roll (§34) |
 | adding by hand | a species you identified yourself, no photo and no model — `unaided`, and it still counts (§79) |
@@ -49,7 +53,7 @@ When trading off, trade in favour of a record being keepable at the rank the evi
 | reference photos | iNaturalist's curated pick — **3,462 vision leaves and 790 audio ones** (§37, §50, §66); stands in for a record with no photo of yours, always marked (§78) |
 | reference sound | xeno-canto, **731 of 795 species**, ten-second Opus clips, **committed in `shared/audio/`** (§69, §97) |
 | the list itself | `RecordStore`: one instance, one locked `change`, fourteen days of copies, damaged files set aside, zip export and restore (§97) |
-| looking a name up | `Names.merge` — camera, microphone and checklist in one tree. **For the list only, never for identifying** (§97) |
+| one tree of names | `Names.merge` — camera, microphone and checklist in one tree. **For the list only, never for identifying** (§97) |
 | when and where | `Sighting.of` the photographs' own evidence. The phone's position is used only for a photo just taken (§97) |
 | running the app without a phone | `WholeAppTest`, Robolectric (§97) |
 | corrections | rename to any taxon, or retreat to a rank you trust; the model's answer is kept (§38, §40) |
@@ -61,8 +65,7 @@ When trading off, trade in favour of a record being keepable at the rank the evi
 | what counts as Danish | two sources, no list: GBIF says what was seen, arter.dk says what lives here. Name, genus, synonym — three clauses (§90) |
 | sanity-checking it | `lifelist-audit` → a page of the weakest rows first: genus-only, rarest at the top. Every vertebrate is vouched by name (§92) |
 | index | families fullest first, species commonest first, the unfound shown and the un-nameable marked (§82) |
-| home | **every group, with Denmark's number on it** — `0 of 18 · Amphibians`, gaps sorted smallest first (§88) |
-| which build | the version sits next to the title, because sideloading makes that unknowable otherwise (§88) |
+| which build | the version is at the bottom of Settings, because sideloading makes that unknowable otherwise (§88) |
 | checklist photos | **12,450 of 14,541 species have one** (86%) — 500 px for the model's, 240 px for the rest (§83, §89) |
 | the one network call | a species page upgrades its 240 px photo to 1024 px when online, and nothing waits for it (§85) |
 | certainty | **the dial is an accuracy, not a probability** — one threshold per group (§58, §59) |
@@ -90,7 +93,9 @@ When trading off, trade in favour of a record being keepable at the rank the evi
 - **A stand-in for missing data must never be reachable from code that reads real data.** The
   demo taxonomy exists so the *result* screen works before a model is bundled. It became a
   fallback on the list path and crashed the app on launch for anyone with a saved record
-  (§36). The list surfaces now have no reference to `Demo` at all.
+  (§36), and later put an invented answer under real photographs (§98). `Demo` is deleted. Do not
+  bring it back.
+- **A function with a golden test can still be one nobody calls.** `Characters.narrow` was (§98).
 - **`node` throws, `nodeOrNull` does not.** Rollup output is looked up strictly; a *stored*
   taxon id is looked up tolerantly, because a life list outlives the model that made it.
 - **Never guess a taxon.** Refusing to resolve an ambiguous name is correct; picking one silently
@@ -157,7 +162,7 @@ better there, since free Colab disconnects near 90 minutes and it takes 30–90.
   resize instead of antialiased bicubic costs 8% of predictions (§22).
 - Precision: **fp32, not int8** — measured at 196 ms/image on two weak cores, so the 1.5 s budget
   is not binding, and int8 changes ~6% of identifications (§21).
-- UI: **English only**. Danish vernaculars stored but not surfaced.
+- UI: **English only**, with the Danish name shown on a species page and searchable everywhere (§98).
 - Target: Pixel 9a (Tensor G4), minSdk 29, targetSdk 35.
 - **No map inside the app.** Tapping a location opens the phone's map app. MapLibre plus a
   self-cut OpenStreetMap extract is the way in if that changes; costs and caveats are measured

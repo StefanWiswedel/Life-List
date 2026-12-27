@@ -2,10 +2,13 @@ package dk.lifelist.app
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Matrix
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
 import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +22,7 @@ import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,17 +32,21 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -50,10 +58,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import dk.lifelist.core.Evidence
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +66,10 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -69,6 +77,10 @@ import androidx.core.content.ContextCompat
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import dk.lifelist.core.Evidence
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The longest edge a decoded photograph is allowed to have.
@@ -152,7 +164,14 @@ const val MAX_PHOTOS = 6
 fun CaptureScreen(
     onCapture: (List<Shot>) -> Unit,
     onClose: () -> Unit,
+    /** Photographs of the same thing already taken. */
     addingTo: Int,
+    /** Closed with photographs taken and not identified. They are kept, not dropped. */
+    onStash: (List<Shot>) -> Unit = {},
+    /** The moment the shutter fires, so the camera roll has it whatever happens next. */
+    onShot: (Shot) -> Unit = {},
+    /** Chosen rather than taken, and possibly of different things. */
+    onPicked: (List<Shot>) -> Unit = onCapture,
     modifier: Modifier = Modifier,
 ) {
     val permission = rememberPermissionState(Manifest.permission.CAMERA)
@@ -161,6 +180,18 @@ fun CaptureScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val shutterScale by animateFloatAsState(if (firing) 0.86f else 1f, label = "shutter")
+
+    // Several angles of one thing, gathered before anything is identified.
+    var several by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<List<Shot>>(emptyList()) }
+    fun close() { if (pending.isNotEmpty()) onStash(pending) else onClose() }
+    BackHandler { close() }
+
+    fun landed(shot: Shot?) {
+        if (shot == null) { onCapture(emptyList()); return }
+        onShot(shot)
+        if (several) pending = pending + shot else onCapture(listOf(shot))
+    }
 
     // The system photo picker: no permission, no gallery access, the user hands over the
     // images and nothing else.
@@ -173,7 +204,8 @@ fun CaptureScreen(
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             scope.launch {
-                onCapture(withContext(Dispatchers.IO) { uris.mapNotNull { shotFrom(context, it) } })
+                val chosen = withContext(Dispatchers.IO) { uris.mapNotNull { shotFrom(context, it) } }
+                if (several) pending = (pending + chosen).take(MAX_PHOTOS) else onPicked(chosen)
             }
         }
     }
@@ -183,7 +215,7 @@ fun CaptureScreen(
         firing = true
         if (imageCapture == null) {
             firing = false
-            onCapture(emptyList())
+            landed(null)
             return
         }
         imageCapture.takePicture(
@@ -196,21 +228,16 @@ fun CaptureScreen(
                     val bitmap = runCatching { image.toBitmap().turned(turn) }.getOrNull()
                     image.close()
                     firing = false
-                    onCapture(
-                        listOfNotNull(
-                            bitmap?.let {
-                                Shot(
-                                    capSize(it),
-                                    Evidence(System.currentTimeMillis(), fromCamera = true),
-                                )
-                            }
-                        )
+                    landed(
+                        bitmap?.let {
+                            Shot(capSize(it), Evidence(System.currentTimeMillis(), fromCamera = true))
+                        }
                     )
                 }
 
                 override fun onError(exception: ImageCaptureException) {
                     firing = false
-                    onCapture(emptyList())
+                    landed(null)
                 }
             },
         )
@@ -224,7 +251,7 @@ fun CaptureScreen(
         onDispose { VolumeShutter.listen(null) }
     }
 
-    Column(modifier.fillMaxSize().background(Color(0xFF100E0C))) {
+    Column(modifier.fillMaxSize().background(Color(0xFF0D0F11))) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (permission.status.isGranted) {
                 CameraPreview(Modifier.fillMaxSize(), onBound = { capture.value = it })
@@ -243,7 +270,7 @@ fun CaptureScreen(
                     Modifier
                         .fillMaxWidth(1f)
                         .aspectRatio(1f)
-                        .border(1.5.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(26.dp))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                 )
             }
 
@@ -252,7 +279,7 @@ fun CaptureScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(
-                    onClick = onClose,
+                    onClick = ::close,
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = Color.Black.copy(alpha = 0.36f),
                         contentColor = Color.White,
@@ -260,7 +287,11 @@ fun CaptureScreen(
                 ) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    if (addingTo > 0) "Photo ${addingTo + 1}" else "Identify",
+                    when {
+                        addingTo + pending.size > 0 && several -> "${addingTo + pending.size} of $MAX_PHOTOS, one sighting"
+                        addingTo > 0 -> "Add to this sighting"
+                        else -> "Photo"
+                    },
                     color = Color.White.copy(alpha = 0.92f),
                     style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
                 )
@@ -269,8 +300,8 @@ fun CaptureScreen(
             }
 
             Text(
-                if (addingTo > 0) "Another angle of the same individual"
-                else "Fill the frame with one organism",
+                if (addingTo + pending.size > 0) "Another angle of the same one"
+                else "Fill the frame with one living thing",
                 color = Color.White.copy(alpha = 0.86f),
                 style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
@@ -281,37 +312,41 @@ fun CaptureScreen(
             )
         }
 
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF100E0C))
-                .safeDrawingPadding()
-                .padding(horizontal = 22.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Surface(
-                onClick = {
-                    pick.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
-                },
-                shape = RoundedCornerShape(16.dp),
-                color = Color.White.copy(alpha = 0.12f),
-                modifier = Modifier.size(52.dp),
+        Column(Modifier.fillMaxWidth().background(Look.Dark).navigationBarsPadding()) {
+            if (addingTo == 0) Row(
+                Modifier.fillMaxWidth()
+                    .toggleable(several, role = Role.Checkbox) { if (pending.isEmpty()) several = it }
+                    .heightIn(min = 52.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Outlined.PhotoLibrary,
-                        contentDescription = "Choose a photo",
-                        tint = Color.White,
-                    )
+                Checkbox(
+                    several, onCheckedChange = null,
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = Color.White, uncheckedColor = Color.White, checkmarkColor = Look.Ink,
+                    ),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text("Several photos of one thing", color = Color.White)
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp, 8.dp, 16.dp, 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) {
+                        pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, tint = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Gallery", color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+                Shutter(scale = shutterScale, onClick = { if (!firing && addingTo + pending.size < MAX_PHOTOS) fire() })
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    if (pending.isNotEmpty()) Press("Identify", { onCapture(pending) }, small = true)
                 }
             }
-
-            Shutter(scale = shutterScale, onClick = ::fire)
-
-            Spacer(Modifier.width(52.dp))
         }
     }
 }
@@ -324,7 +359,7 @@ private fun Shutter(scale: Float, onClick: () -> Unit) {
         shape = CircleShape,
         color = Color.Transparent,
         border = androidx.compose.foundation.BorderStroke(4.dp, Color.White),
-        modifier = Modifier.size(76.dp),
+        modifier = Modifier.size(76.dp).semantics { contentDescription = "Take photo" },
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Box(
@@ -340,6 +375,7 @@ private fun Shutter(scale: Float, onClick: () -> Unit) {
 
 @Composable
 private fun PermissionPanel(onAllow: () -> Unit) {
+    val context = LocalContext.current
     Column(
         Modifier.fillMaxSize().padding(28.dp),
         verticalArrangement = Arrangement.Center,
@@ -348,15 +384,25 @@ private fun PermissionPanel(onAllow: () -> Unit) {
         Text(
             "Life List identifies from a photograph, so it needs the camera. " +
                 "Nothing leaves the device.",
-            color = Color(0xFFEDE6DA),
+            color = Color.White,
             style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(20.dp))
-        Button(
-            onClick = onAllow,
-            colors = ButtonDefaults.buttonColors(containerColor = Warm.Rust, contentColor = Color.White),
-        ) { Text("Allow camera") }
+        Press("Allow camera", onAllow)
+        Spacer(Modifier.height(10.dp))
+        // After a second refusal Android stops asking, and the button above does nothing at all.
+        Press("Open phone settings", { openPhoneSettings(context) }, small = true)
+    }
+}
+
+/** This app's page in the phone's settings, the only way back from "Don't ask again". */
+fun openPhoneSettings(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 }
 

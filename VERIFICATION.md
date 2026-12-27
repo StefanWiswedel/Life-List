@@ -4452,6 +4452,42 @@ It is a hypothesis. A shared recording would settle it.
 the first time. The microphone, the picker's location choice, the Drive end of a backup and the
 model on a real heap still need the phone.
 
+## §98 — The tree is the home screen, and two answers that were not answers (27 Dec 2026)
+
+**The redesign.** Four reviews, a clickable preview, two agents trying every scenario in it, then this.
+Home is all life in Denmark in thirteen drawers with your last finds above it and Photo, Sound
+and Name always at the bottom. Six screens and nine sheets became one stack of pages (`Place`),
+so Back means one thing everywhere. No app we read about opens on a tree; this is a bet on how
+its owner uses it, not an industry norm.
+
+**Bug: an invented answer.** If the photo model failed to open, the result screen showed a
+`Demo` butterfly under the person's own photograph, with a percentage. §36 fixed the same class
+of mistake on the list and left it on the result. `Demo` is now deleted. `WholeAppTest` picks a
+photograph in a build with no model and asserts that no name and no percentage appears.
+
+**Bug: "narrow it down" did nothing.** `Characters.narrow` was written, tested, and pinned to
+Python by a golden file, and the app never called it. A green parity test says two functions
+agree; it does not say anybody uses them. `judge()` now folds the answers in, always from the
+model's own numbers, and the outcome is recorded as yours with the model's word beside it.
+
+**Search.** "seven" found nothing until a space was typed. The preview turned number words into
+digits, so "seven" became "7", which was one letter long and too short to search. `Finder` turns
+digits into words instead, matches from the second letter, and forgives spelling only when
+nothing matches as typed. Tested on every prefix, against every name the app ships.
+
+**Names.** 11,547 of 14,541 species had no Danish name, *solsort* included. GBIF's vernacular
+names take that to 4,631 (`training/tools/build_names.py` → `shared/model/names.json`). Danish
+names GBIF does not hold for common or poisonous species are written in by hand there, and so
+are about 150 British family names: the source calls Asparagaceae "Agave".
+
+**Nothing is lost by leaving.** A photograph is on disk as "not kept yet" before the model sees
+it. Drafts and deleted sightings live in two files of their own; the list's own file gains one
+optional field, `reason`, and nothing else about it changed.
+
+**Not tested here.** The photo and sound models, a camera and a microphone. `judge()` is tested
+with made-up numbers over the real taxonomy. The path from a real photograph to a real answer has
+not been run since this change.
+
 ---
 
 ## Open questions
