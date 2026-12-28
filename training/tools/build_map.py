@@ -1,9 +1,10 @@
 """Cut the two map packs out of a day's OpenStreetMap, as `shared/map/source.json` says.
 
-    go install github.com/protomaps/go-pmtiles@v1.31.2
+    GOTOOLCHAIN=go1.27.5 go install github.com/protomaps/go-pmtiles@v1.31.2
     python3 tools/build_map.py --tag data-1 --out /tmp/packs [--check]
 
-Reads only the parts of a 130 GB file it needs. The same day cut twice gives the same bytes, but
+Reads only the parts of a 130 GB file it needs. The same day cut twice gives the same bytes if
+the tool was built with the same Go (1.26 and 1.27 compress differently), but
 a day is kept for about a week, so this can remake a published map only while it is new.
 """
 

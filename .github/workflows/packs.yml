@@ -40,7 +40,8 @@ jobs:
           # What can be missing is a new map: everything else is made by hand, below. Cut from the
           # day shared/map/source.json names, and only published if it is the map that was tested.
           export PATH="$PATH:$(go env GOPATH)/bin"
-          go install github.com/protomaps/go-pmtiles@v1.31.2
+          # Go is pinned too: 1.26 compresses a few bytes differently, and the check refuses it.
+          GOTOOLCHAIN=go1.27.5 go install github.com/protomaps/go-pmtiles@v1.31.2
           TAG=$(python3 -c "import json;print([p for p in json.load(open('app/src/main/assets/packs.json'))['packs'] if p['name'] == 'map'][0]['url'].split('/')[-2])")
           python3 training/tools/build_map.py --tag "${TAG}" --out packs --check
           gh release upload "${TAG}" packs/* --clobber
