@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The themed-icon variant. Android takes only its shape, so gaps stand in for the colours.
+    The themed-icon variant. Android takes only a shape in one colour, which the picture is not,
+    so this is a butterfly in the four bands of the home screen.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"

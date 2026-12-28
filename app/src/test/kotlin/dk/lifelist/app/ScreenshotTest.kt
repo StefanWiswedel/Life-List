@@ -163,8 +163,8 @@ class ScreenshotTest {
             }
         Column(Modifier.fillMaxSize().background(Tone(0xFFCFD6DC)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             for (size in listOf(160, 56)) {
-                Cut(R.drawable.ic_launcher_foreground, size, CircleShape, Tone.White)
-                Cut(R.drawable.ic_launcher_foreground, size, RoundedCornerShape(28), Tone.White)
+                Cut(R.mipmap.ic_launcher_picture, size, CircleShape, Tone.White)
+                Cut(R.mipmap.ic_launcher_picture, size, RoundedCornerShape(28), Tone.White)
                 Cut(R.drawable.ic_launcher_monochrome, size, CircleShape, Tone(0xFFD3E3F5), Tone(0xFF22405F))
             }
         }
