@@ -58,6 +58,17 @@ fun packNotice(state: Packs.State, missing: List<Pack>, onFetch: () -> Unit, onP
         )
         state.trouble != null -> Notice("data", "Download stopped", state.trouble, "Resume", onAction = onFetch)
         state.toCome > 0 -> Notice("data", "Download paused", far, "Resume", onAction = onFetch)
-        else -> Notice("data", if (missing.any { it.name == Packs.PHOTO_MODEL || it.name == Packs.SOUND_MODEL }) "Photos, sounds and models" else "Photos and sounds", megabytes(missing.sumOf { it.size }), "Download", onAction = onFetch)
+        else -> Notice("data", contents(missing.map { it.name }), megabytes(missing.sumOf { it.size }), "Download", onAction = onFetch)
     }
+}
+
+/** "Photos, sounds and map". */
+internal fun contents(names: List<String>): String {
+    val parts = listOfNotNull(
+        "photos".takeIf { Packs.PHOTOS in names }, "sounds".takeIf { Packs.SOUNDS in names },
+        "models".takeIf { Packs.PHOTO_MODEL in names || Packs.SOUND_MODEL in names },
+        "map".takeIf { Packs.MAP in names || Packs.WORLD in names },
+    )
+    val text = if (parts.size < 2) parts.joinToString() else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
+    return text.replaceFirstChar { it.uppercase() }
 }

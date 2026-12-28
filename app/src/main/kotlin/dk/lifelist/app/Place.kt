@@ -45,6 +45,12 @@ sealed interface Place {
     /** Shape, size and time of year, for somebody with no name to type. */
     data class Lookalikes(val why: Why, val note: String = "", val group: String? = null) : Place
     data object Mine : Place
+
+    /** Every sighting, where it was. */
+    data object Atlas : Place
+
+    /** Saying where one sighting was. */
+    data class Spot(val id: String) : Place
     data object Drafts : Place
 
     /** Also a sighting that is not on the list yet. */

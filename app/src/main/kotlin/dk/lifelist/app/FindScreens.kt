@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -255,8 +256,9 @@ fun MineScreen(
             Quiet(
                 if (shown.size < records.size) "${shown.size} of ${records.size}"
                 else "${records.size} ${if (records.size == 1) "sighting" else "sightings"}",
-                Modifier.padding(end = 16.dp),
+                Modifier.padding(end = 12.dp),
             )
+            Press("Map", { go(Place.Atlas) }, Modifier.padding(end = 12.dp), small = true, icon = Icons.Filled.Map)
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 40.dp)) {
             item(key = "tools") {

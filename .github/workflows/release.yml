@@ -122,8 +122,8 @@ jobs:
             it is not from the Play Store.
 
             The first time, the app fetches its data from inside: photographs, recordings and
-            both identification models, 736 MB, or 233 MB if you are updating from 0.23 or
-            earlier. After that it works with no signal, and an update is only the app.
+            both identification models and the map, 884 MB. Updating from 0.26 it is only the map, 148 MB.
+            After that it works with no signal, and an update is only the app.
 
             **Powered by BirdNET** — BirdNET+ V3.0 developer preview (Preview 3.1),
             CC BY-SA 4.0, Lasseck, Eibl, Klinck & Kahl 2026.

@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import dk.lifelist.core.Spot
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -126,6 +127,18 @@ object Where {
         ).distinct().joinToString(", ").ifBlank { address.countryName }
     }.getOrNull()
 
+    /** The other way round: "Amager Fælled" to a spot. Needs the network, and must not run on main. */
+    @Suppress("DEPRECATION")
+    fun find(context: Context, name: String): Spot? = runCatching {
+        if (!Geocoder.isPresent()) return null
+        // In Danish, so that the names on the signs are understood. Not only Denmark, though a
+        // name with nothing else to go on should mean the one here.
+        val geocoder = Geocoder(context, Locale("da", "DK"))
+        (geocoder.getFromLocationName(name, 1, 54.4, 7.9, 57.9, 15.3)?.firstOrNull()
+            ?: geocoder.getFromLocationName(name, 1)?.firstOrNull())
+            ?.let { Spot(it.latitude, it.longitude) }
+    }.getOrNull()
+
     /** "55.676, 12.568" — enough to find it again on a map, not a claim of precision. */
     fun format(latitude: Double, longitude: Double): String =
         "%.4f, %.4f".format(latitude, longitude)
@@ -133,9 +146,7 @@ object Where {
     /**
      * Open the sighting in whatever map app the phone has.
      *
-     * Not an inline map: that means Google Maps SDK and an API key checked into a public
-     * repository, or a second tile source and its licence. A `geo:` intent is one line, works
-     * offline-ish, and lands in the app the user already knows.
+     * For finding the way back, which the app's own map (§103) does not try to do.
      */
     fun openInMaps(context: Context, latitude: Double, longitude: Double, label: String?) {
         val point = "$latitude,$longitude"

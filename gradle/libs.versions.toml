@@ -1,4 +1,6 @@
 [versions]
+# The last one built for Kotlin 2.0. From 13.1 it wants 2.2, which is the whole app moving.
+maplibre = "13.0.2"
 kotlin = "2.0.21"
 serialization = "1.7.3"
 agp = "8.7.2"
@@ -27,6 +29,7 @@ androidx-espresso-core = { module = "androidx.test.espresso:espresso-core", vers
 
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version = "1.3.7" }
+maplibre = { module = "org.maplibre.gl:android-sdk-opengl", version.ref = "maplibre" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }

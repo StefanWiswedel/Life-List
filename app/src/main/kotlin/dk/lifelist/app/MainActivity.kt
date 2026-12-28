@@ -84,6 +84,7 @@ import dk.lifelist.core.Record
 import dk.lifelist.core.Sections
 import dk.lifelist.core.Sighting
 import dk.lifelist.core.Spectrograph
+import dk.lifelist.core.Spot
 import dk.lifelist.core.renamed
 import dk.lifelist.core.windowOverlaps
 import kotlin.concurrent.thread
@@ -211,6 +212,9 @@ fun App() {
     }
     val referenceAudio by produceState(ReferenceAudio(context, null), Packs.SOUNDS in data.here) {
         value = withContext(Dispatchers.IO) { ReferenceAudio(context, packs.file(Packs.SOUNDS)).also { it.available } }
+    }
+    val mapFiles = MapEngine.files ?: remember(data.here) {
+        packs.file(Packs.MAP)?.let { map -> packs.file(Packs.WORLD)?.let { MapFiles(map, it) } }
     }
     var costly by remember { mutableStateOf<Pair<Long, () -> Unit>?>(null) }
     /** At once on wifi, and after a question on anything paid for by the megabyte. */
@@ -380,13 +384,26 @@ fun App() {
             val longitude = at?.second ?: fix!!.longitude
             val place = Where.describe(context, latitude, longitude)
             store.editAnywhere(id) {
-                if (it.latitude != null && at == null) it else it.copy(
+                if ((it.latitude != null && at == null) || it.locationSource == LocationSource.YOU) it else it.copy(
                     latitude = latitude,
                     longitude = longitude,
                     place = it.place ?: place,
                     locationSource = if (at == null) LocationSource.DEVICE else LocationSource.PHOTO,
                 )
             }
+        }
+    }
+
+    /** Put somewhere by hand. [spot] null when only the name of the place was changed. */
+    fun place(id: String, spot: Spot?, name: String?) {
+        val ok = store.editAnywhere(id) {
+            if (spot == null) it.copy(place = name)
+            else it.copy(latitude = spot.latitude, longitude = spot.longitude, place = name, locationSource = LocationSource.YOU)
+        }
+        if (!ok) { couldNotSave(); return }
+        if (spot != null && name == null) thread {
+            val found = Where.describe(context, spot.latitude, spot.longitude) ?: return@thread
+            store.editAnywhere(id) { if (it.latitude == spot.latitude && it.place == null) it.copy(place = found) else it }
         }
     }
 
@@ -673,7 +690,7 @@ fun App() {
             // A photograph knows where it was taken better than the phone knew where it was.
             val facts = Sighting.of(fits.map { it.evidence }, System.currentTimeMillis())
             val at = facts.latitude?.let { lat -> facts.longitude?.let { lat to it } }
-            if (at != null && record.locationSource != LocationSource.PHOTO) locate(id, at)
+            if (at != null && record.locationSource !in listOf(LocationSource.PHOTO, LocationSource.YOU)) locate(id, at)
             say(
                 when {
                     new.size > room -> "A sighting holds $MAX_PHOTOS photos, so ${paths.size} of ${new.size} were added."
@@ -742,7 +759,7 @@ fun App() {
         locateNow(id)
         say(
             "${title(taxonId)} added",
-            "Undo" to { store.delete(id) }, "Open" to { go(Place.Sighting(id)) },
+            "Undo" to { store.delete(id) }, "Edit" to { go(Place.Sighting(id)) },
         )
         return id
     }
@@ -1139,6 +1156,36 @@ fun App() {
                             onBack = ::pop,
                         )
 
+                        Place.Atlas -> MapScreen(it, records, mapFiles, ::go, ::pop)
+
+                        is Place.Spot -> {
+                            val record = records.firstOrNull { r -> r.id == place.id }
+                                ?: drafts.firstOrNull { d -> d.record.id == place.id }?.record
+                            if (record != null) SpotScreen(
+                                record, mapFiles,
+                                around = remember { records.filter { r -> r.spot != null }.maxByOrNull { r -> r.observedAt }?.spot },
+                                describe = { spot -> withContext(Dispatchers.IO) { Where.describe(context, spot.latitude, spot.longitude) } },
+                                find = { name -> withContext(Dispatchers.IO) { Where.find(context, name) } },
+                                here = if (!Where.granted(context)) null else ({
+                                    withContext(Dispatchers.IO) { Where.current(context) }?.let { f -> Spot(f.latitude, f.longitude) }
+                                }),
+                                onSave = { spot, name -> pop(); place(record.id, spot, name) },
+                                onRemove = {
+                                    pop()
+                                    val was = record
+                                    // Marked as yours, so that a slow answer from the phone does not fill it in again.
+                                    if (store.editAnywhere(was.id) { r ->
+                                            r.copy(latitude = null, longitude = null, place = null, locationSource = LocationSource.YOU)
+                                        }) say("Location removed", "Undo" to {
+                                        store.editAnywhere(was.id) { r ->
+                                            r.copy(latitude = was.latitude, longitude = was.longitude, place = was.place, locationSource = was.locationSource)
+                                        }
+                                    }) else couldNotSave()
+                                },
+                                onBack = ::pop,
+                            )
+                        }
+
                         Place.Drafts -> DraftsScreen(it, drafts, ::openDraft, { record -> discard(record.id) }, ::pop)
 
                         is Place.Sighting -> {
@@ -1256,6 +1303,7 @@ fun App() {
                             onName = { go(Place.Find(Why.Photo)) },
                             onAddPhoto = { go(Place.Capture()) },
                             onCompare = { id -> go(Place.Compare(null, id)) },
+                            onWhere = { sightingId?.let { id -> go(Place.Spot(id)) } },
                             onEdit = { how -> sightingId?.let { id -> if (!store.editAnywhere(id, how)) couldNotSave() } },
                             onOpenPhoto = { photo -> viewing = photo },
                             onBack = ::back,

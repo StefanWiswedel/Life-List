@@ -1,0 +1,853 @@
+{
+ "version": 8,
+ "name": "Life List",
+ "glyphs": "asset://glyphs/{fontstack}/{range}.pbf",
+ "sources": {
+  "world": {
+   "type": "vector",
+   "url": "pmtiles://{world}"
+  },
+  "denmark": {
+   "type": "vector",
+   "url": "pmtiles://{map}"
+  }
+ },
+ "layers": [
+  {
+   "id": "sea",
+   "type": "background",
+   "paint": {
+    "background-color": "#C3DAE8"
+   }
+  },
+  {
+   "id": "world-earth",
+   "type": "fill",
+   "source-layer": "earth",
+   "paint": {
+    "fill-color": "#F4F4F0"
+   },
+   "filter": [
+    "==",
+    [
+     "geometry-type"
+    ],
+    "Polygon"
+   ],
+   "source": "world"
+  },
+  {
+   "id": "world-town",
+   "type": "fill",
+   "source-layer": "landuse",
+   "paint": {
+    "fill-color": "#E9E8E4"
+   },
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "Polygon"
+    ],
+    [
+     "in",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "literal",
+      [
+       "residential",
+       "industrial",
+       "commercial",
+       "urban_area"
+      ]
+     ]
+    ]
+   ],
+   "source": "world"
+  },
+  {
+   "id": "world-green",
+   "type": "fill",
+   "source-layer": "landuse",
+   "paint": {
+    "fill-color": "#DCE8CF"
+   },
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "Polygon"
+    ],
+    [
+     "in",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "literal",
+      [
+       "park",
+       "nature_reserve",
+       "grass",
+       "meadow",
+       "scrub",
+       "grassland",
+       "heath",
+       "wetland",
+       "golf_course",
+       "cemetery",
+       "recreation_ground",
+       "national_park",
+       "protected_area"
+      ]
+     ]
+    ]
+   ],
+   "source": "world"
+  },
+  {
+   "id": "world-wood",
+   "type": "fill",
+   "source-layer": "landuse",
+   "paint": {
+    "fill-color": "#CADDB9"
+   },
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "Polygon"
+    ],
+    [
+     "in",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "literal",
+      [
+       "wood",
+       "forest"
+      ]
+     ]
+    ]
+   ],
+   "source": "world"
+  },
+  {
+   "id": "world-water",
+   "type": "fill",
+   "source-layer": "water",
+   "paint": {
+    "fill-color": "#C3DAE8"
+   },
+   "filter": [
+    "==",
+    [
+     "geometry-type"
+    ],
+    "Polygon"
+   ],
+   "source": "world"
+  },
+  {
+   "id": "world-border",
+   "type": "line",
+   "source-layer": "boundaries",
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "country"
+   ],
+   "paint": {
+    "line-color": "#A9A9A9",
+    "line-width": 1,
+    "line-dasharray": [
+     3,
+     2
+    ]
+   },
+   "source": "world"
+  },
+  {
+   "id": "world-name",
+   "type": "symbol",
+   "source-layer": "places",
+   "filter": [
+    "all",
+    [
+     "has",
+     "name:en"
+    ],
+    [
+     "in",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "literal",
+      [
+       "country",
+       "locality"
+      ]
+     ]
+    ]
+   ],
+   "layout": {
+    "text-field": [
+     "get",
+     "name:en"
+    ],
+    "text-font": [
+     "Noto"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     2,
+     10,
+     8,
+     15
+    ],
+    "text-max-width": 8,
+    "text-padding": 6
+   },
+   "paint": {
+    "text-color": "#15181C",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.4
+   },
+   "source": "world"
+  },
+  {
+   "id": "earth",
+   "type": "fill",
+   "source-layer": "earth",
+   "paint": {
+    "fill-color": "#F4F4F0"
+   },
+   "filter": [
+    "==",
+    [
+     "geometry-type"
+    ],
+    "Polygon"
+   ],
+   "source": "denmark"
+  },
+  {
+   "id": "town",
+   "type": "fill",
+   "source-layer": "landuse",
+   "paint": {
+    "fill-color": "#E9E8E4"
+   },
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "Polygon"
+    ],
+    [
+     "in",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "literal",
+      [
+       "residential",
+       "industrial",
+       "commercial",
+       "urban_area"
+      ]
+     ]
+    ]
+   ],
+   "source": "denmark"
+  },
+  {
+   "id": "green",
+   "type": "fill",
+   "source-layer": "landuse",
+   "paint": {
+    "fill-color": "#DCE8CF"
+   },
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "Polygon"
+    ],
+    [
+     "in",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "literal",
+      [
+       "park",
+       "nature_reserve",
+       "grass",
+       "meadow",
+       "scrub",
+       "grassland",
+       "heath",
+       "wetland",
+       "golf_course",
+       "cemetery",
+       "recreation_ground",
+       "national_park",
+       "protected_area"
+      ]
+     ]
+    ]
+   ],
+   "source": "denmark"
+  },
+  {
+   "id": "wood",
+   "type": "fill",
+   "source-layer": "landuse",
+   "paint": {
+    "fill-color": "#CADDB9"
+   },
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "Polygon"
+    ],
+    [
+     "in",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "literal",
+      [
+       "wood",
+       "forest"
+      ]
+     ]
+    ]
+   ],
+   "source": "denmark"
+  },
+  {
+   "id": "water",
+   "type": "fill",
+   "source-layer": "water",
+   "paint": {
+    "fill-color": "#C3DAE8"
+   },
+   "filter": [
+    "==",
+    [
+     "geometry-type"
+    ],
+    "Polygon"
+   ],
+   "source": "denmark"
+  },
+  {
+   "id": "stream",
+   "type": "line",
+   "source-layer": "water",
+   "minzoom": 9,
+   "filter": [
+    "==",
+    [
+     "geometry-type"
+    ],
+    "LineString"
+   ],
+   "paint": {
+    "line-color": "#C3DAE8",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     9,
+     0.5,
+     16,
+     4
+    ]
+   },
+   "source": "denmark"
+  },
+  {
+   "id": "path",
+   "type": "line",
+   "source-layer": "roads",
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "path"
+     ]
+    ]
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#CFCBC0",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     11,
+     0.4,
+     16,
+     2
+    ]
+   },
+   "minzoom": 11,
+   "source": "denmark"
+  },
+  {
+   "id": "minor",
+   "type": "line",
+   "source-layer": "roads",
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "minor_road",
+      "other"
+     ]
+    ]
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#FFFFFF",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.5,
+     16,
+     9
+    ]
+   },
+   "minzoom": 10,
+   "source": "denmark"
+  },
+  {
+   "id": "major-edge",
+   "type": "line",
+   "source-layer": "roads",
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "major_road",
+      "highway"
+     ]
+    ]
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#D3D0C8",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     0.8,
+     16,
+     17
+    ]
+   },
+   "source": "denmark"
+  },
+  {
+   "id": "major",
+   "type": "line",
+   "source-layer": "roads",
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "major_road",
+      "highway"
+     ]
+    ]
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#FFFFFF",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     0.4,
+     16,
+     14
+    ]
+   },
+   "source": "denmark"
+  },
+  {
+   "id": "rail",
+   "type": "line",
+   "source-layer": "roads",
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "rail"
+     ]
+    ]
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#BDBDBD",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     9,
+     0.4,
+     16,
+     1.6
+    ]
+   },
+   "minzoom": 9,
+   "source": "denmark"
+  },
+  {
+   "id": "border",
+   "type": "line",
+   "source-layer": "boundaries",
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "country"
+   ],
+   "paint": {
+    "line-color": "#A9A9A9",
+    "line-width": 1,
+    "line-dasharray": [
+     3,
+     2
+    ]
+   },
+   "source": "denmark"
+  },
+  {
+   "id": "water-name",
+   "type": "symbol",
+   "source-layer": "water",
+   "filter": [
+    "==",
+    [
+     "geometry-type"
+    ],
+    "Point"
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:da"
+     ],
+     [
+      "get",
+      "name:en"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto"
+    ],
+    "text-size": 11,
+    "text-max-width": 8,
+    "text-padding": 6
+   },
+   "paint": {
+    "text-color": "#4F7C96",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.4
+   },
+   "minzoom": 7,
+   "source": "denmark"
+  },
+  {
+   "id": "park-name",
+   "type": "symbol",
+   "source-layer": "pois",
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "park",
+      "nature_reserve",
+      "forest",
+      "national_park",
+      "beach",
+      "garden",
+      "wood"
+     ]
+    ]
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:da"
+     ],
+     [
+      "get",
+      "name:en"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto"
+    ],
+    "text-size": 11,
+    "text-max-width": 8,
+    "text-padding": 6
+   },
+   "paint": {
+    "text-color": "#41683A",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.4
+   },
+   "minzoom": 10,
+   "source": "denmark"
+  },
+  {
+   "id": "quarter",
+   "type": "symbol",
+   "source-layer": "places",
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "neighbourhood",
+      "macrohood"
+     ]
+    ]
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:da"
+     ],
+     [
+      "get",
+      "name:en"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto"
+    ],
+    "text-size": 12,
+    "text-max-width": 8,
+    "text-padding": 6
+   },
+   "paint": {
+    "text-color": "#5B636B",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.4
+   },
+   "minzoom": 11,
+   "source": "denmark"
+  },
+  {
+   "id": "town-name",
+   "type": "symbol",
+   "source-layer": "places",
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "get",
+      "kind"
+     ],
+     "locality"
+    ]
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:da"
+     ],
+     [
+      "get",
+      "name:en"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     5,
+     11,
+     12,
+     16
+    ],
+    "text-max-width": 8,
+    "text-padding": 6
+   },
+   "paint": {
+    "text-color": "#15181C",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.4
+   },
+   "source": "denmark"
+  }
+ ]
+}

@@ -274,7 +274,7 @@ class ScreenshotTest {
     @Composable private fun Result(outcome: Outcome, photo: String, kept: Boolean = false, named: Int? = null, record: Record? = null) =
         ResultScreen(
             book, outcome, listOf(picture(photo)), record ?: mine[1], kept, named, true, false,
-            {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
         )
 
     @Test fun `a genus, and which one`() = shoot { Result(wasps, "mywasp.jpg") }

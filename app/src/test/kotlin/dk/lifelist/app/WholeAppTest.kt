@@ -82,6 +82,7 @@ class WholeAppTest {
 
     /** The store outlives an activity on purpose, and so it outlives a test. */
     @Before fun empty() {
+        PaperMap.clear()
         assumeTrue("needs shared/model/checklist.json in the assets", ChecklistAssets.ASSET in assets())
         store().change { emptyList() }
         store().drafts.change { emptyList() }
@@ -105,11 +106,75 @@ class WholeAppTest {
         app.waitUntil(10_000) { list().isNotEmpty() }
     }
 
+    // -- where -------------------------------------------------------------------------
+
+    @Test fun `added from memory, and put where it was`() {
+        PaperMap.lay()
+        addByName("robin", "Erithacus rubecula")
+        tap("Edit")
+        waitFor("Not set")
+        tap("Where")
+        waitFor("Where was it?")
+        shot("where")
+        tap("slide")
+        app.onNode(hasText("Save")).performClick()
+        app.waitUntil(5_000) { list().single().longitude != null }
+        val record = list().single()
+        assertEquals(dk.lifelist.core.Atlas.DENMARK.longitude + 0.05, record.longitude!!, 1e-6)
+        assertEquals(dk.lifelist.core.LocationSource.YOU, record.locationSource)
+        waitFor("Notes")
+        // And off again, which can be taken back.
+        tap("Where"); waitFor("Where was it?")
+        tap("Remove")
+        app.waitUntil(5_000) { list().single().latitude == null }
+        tap("Undo")
+        app.waitUntil(5_000) { list().single().longitude == record.longitude }
+    }
+
+    @Test fun `everything on the map, and into one of them`() {
+        PaperMap.lay()
+        addByName("robin", "Erithacus rubecula")
+        app.runOnUiThread {
+            val store = RecordStore.of(app.activity)
+            val robin = store.records.value.single()
+            store.edit(robin.id) { it.copy(latitude = 55.65, longitude = 12.58, place = "Amager") }
+            store.add(robin.copy(id = "two", latitude = 55.77, longitude = 12.50, place = "Lyngby"))
+            store.add(robin.copy(id = "three", latitude = 55.77, longitude = 12.50, place = "Lyngby"))
+            store.add(robin.copy(id = "lost", latitude = null, longitude = null, place = null))
+        }
+        back(); waitFor("My sightings"); tap("My sightings")
+        waitFor("4 sightings")
+        tap("Map")
+        waitFor("3 sightings")
+        waitFor("1 without a location")
+        shot("map")
+        app.onNodeWithContentDescription("2 pinned").performClick()
+        waitFor("Lyngby")
+        shot("map-chosen")
+        app.onAllNodes(hasText("Lyngby", substring = true)).onFirst().performClick()
+        waitFor("Notes")
+        back(); waitFor("3 sightings")
+        // Still chosen, and Back lets go of them before it leaves the page.
+        waitFor("Lyngby")
+        back(); waitFor("1 without a location")
+        back(); waitFor("4 sightings")
+    }
+
+    @Test fun `a place can be named without the map`() {
+        addByName("robin", "Erithacus rubecula")
+        tap("Edit"); waitFor("Not set"); tap("Where")
+        waitFor("The map is not downloaded.")
+        type("Kirstenbosch")
+        app.onNode(hasText("Save")).performClick()
+        app.waitUntil(5_000) { list().single().place == "Kirstenbosch" }
+        assertEquals(null, list().single().latitude)
+    }
+
     // -- the data ------------------------------------------------------------------------
 
     @Test fun `without its data the app says so, and everything else works`() {
-        waitFor("Photos, sounds and models")
-        waitFor("736 MB")
+        waitFor("Photos, sounds, models and map")
+        waitFor("884 MB")
         shot("home-no-data")
         app.onNodeWithContentDescription("Settings and backup").performClick()
         waitFor("Look for a new version")
@@ -375,7 +440,6 @@ class WholeAppTest {
         type("grey heron")
         waitFor("Ardea cinerea")
         app.onAllNodes(hasText("Ardea cinerea", substring = true) and hasClickAction() and !hasSetTextAction()).onFirst().performClick()
-        waitFor("You named it")
         tap("Add to life list")
         app.waitUntil(5_000) { list().size == 1 }
         assertEquals(1, list().single().photoPaths.size)

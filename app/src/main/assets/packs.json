@@ -43,6 +43,26 @@
       "made_from": {
         "shared/audio/credits.json": "3ecfbc0e8c15d85d4908e9da2937cff9ae688f20ede8870dba79642b7310cea6"
       }
+    },
+    {
+      "name": "map",
+      "file": "map-8c569ed7fd.pmtiles",
+      "url": "https://github.com/StefanWiswedel/Life-List/releases/download/data-1/map-8c569ed7fd.pmtiles",
+      "size": 132617886,
+      "sha256": "8c569ed7fddeadf393080c8ffb7e0c4f7e032662b55eeb9b6f7040bf8af6d86f",
+      "made_from": {
+        "shared/map/source.json": "6c3685e12bf4652e74eb6d55af5bff3bbf57cd22a7f2dd299baa67b778936bba"
+      }
+    },
+    {
+      "name": "world",
+      "file": "world-deef8667dc.pmtiles",
+      "url": "https://github.com/StefanWiswedel/Life-List/releases/download/data-1/world-deef8667dc.pmtiles",
+      "size": 15071835,
+      "sha256": "deef8667dce945bfb2b911ecd8d7a3b0a041e39f266bc891f72616a4b298f4b8",
+      "made_from": {
+        "shared/map/source.json": "6c3685e12bf4652e74eb6d55af5bff3bbf57cd22a7f2dd299baa67b778936bba"
+      }
     }
   ]
 }

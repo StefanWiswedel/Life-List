@@ -1,0 +1,6 @@
+{
+  "about": "What the map packs are cut from (VERIFICATION.md §103). Protomaps keeps a daily build for about a week, so a new cut needs a new date.",
+  "build": "20261228",
+  "map": { "bbox": "7.9,54.4,15.3,57.9", "maxzoom": 12 },
+  "world": { "maxzoom": 5 }
+}

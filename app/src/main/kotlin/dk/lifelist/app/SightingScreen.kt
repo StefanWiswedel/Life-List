@@ -169,10 +169,12 @@ fun SightingScreen(
                     modifier = Modifier.semantics { heading() },
                 )
                 if (common != null) Text(book.latin(id), fontSize = 19.sp, color = Color.White)
-                Text(
-                    said(book, record, draft), style = MaterialTheme.typography.bodySmall, color = Color.White,
-                    modifier = Modifier.padding(top = 7.dp),
-                )
+                said(book, record, draft)?.let {
+                    Text(
+                        it, style = MaterialTheme.typography.bodySmall, color = Color.White,
+                        modifier = Modifier.padding(top = 7.dp),
+                    )
+                }
             }
 
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -211,7 +213,7 @@ fun SightingScreen(
                         }
                     }
                 }
-                WhenAndWhere(record, onEdit)
+                WhenAndWhere(record, onEdit) { go(Place.Spot(record.id)) }
                 Saved("Notes", record.notes.orEmpty(), record.id) { text ->
                     onEdit { it.copy(notes = text.trim().ifBlank { null }) }
                 }
@@ -252,18 +254,19 @@ fun SightingScreen(
     }
 }
 
-/** One line on who decided this, and what the other one thought. */
-private fun said(book: Book, record: Record, draft: Boolean): String {
+/** What the app thought, where it thought anything. That you named it yourself goes without saying. */
+private fun said(book: Book, record: Record, draft: Boolean): String? {
     val percent = record.confidence?.let { "${Math.round(it * 100)}%" }
     val open = if (!draft && !book.isSpecies(record.taxonId)) "Species still open. " else ""
     return when {
         record.taxonId == ROOT_ID -> "Not sure enough to say"
         draft && percent != null && record.determinedBy == Determiner.MODEL ->
             "$percent sure" + (if (record.threshold > 0) ", needs ${Math.round(record.threshold * 100)}%" else "")
-        record.unaided -> "${open}You named it."
-        record.determinedBy == Determiner.USER -> open + "You named it." +
-            (record.refinedFrom?.let { from -> " The app said ${book.title(from)}${percent?.let { ", $it sure" } ?: ""}." }
-                ?: percent?.let { " The app was $it sure." } ?: "")
+        record.unaided -> open.trim().ifEmpty { null }
+        record.determinedBy == Determiner.USER -> (
+            record.refinedFrom?.let { from -> "${open}You named it. The app said ${book.title(from)}${percent?.let { ", $it sure" } ?: ""}." }
+                ?: percent?.let { "${open}You named it. The app was $it sure." } ?: open.trim()
+            ).ifEmpty { null }
         else -> open + (percent?.let { "The app was $it sure." } ?: "Named by the app.")
     }
 }
@@ -287,10 +290,9 @@ private fun Fact(label: String, value: String, note: String?, action: String, on
 /** When and where, each a tap from being right. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WhenAndWhere(record: Record, onEdit: ((Record) -> Record) -> Unit) {
+fun WhenAndWhere(record: Record, onEdit: ((Record) -> Record) -> Unit, onWhere: () -> Unit) {
     var dating by remember { mutableStateOf(false) }
     var timing by remember { mutableStateOf(false) }
-    var placing by remember { mutableStateOf(false) }
     val context = LocalContext.current
     Column {
         Fact("When", "${day(record.observedAt)}, ${time(record.observedAt)}", null, "Edit") { dating = true }
@@ -299,13 +301,13 @@ fun WhenAndWhere(record: Record, onEdit: ((Record) -> Record) -> Unit) {
             when (record.locationSource) {
                 LocationSource.PHOTO -> "From the photo"
                 LocationSource.DEVICE -> "From your phone"
-                null -> null
+                LocationSource.YOU, null -> null
             }, "Edit",
-        ) { placing = true }
+        ) { onWhere() }
         val latitude = record.latitude
         val longitude = record.longitude
         if (latitude != null && longitude != null) {
-            Press("Show on a map", { Where.openInMaps(context, latitude, longitude, record.place) }, small = true, plain = true)
+            Press("Open in Maps", { Where.openInMaps(context, latitude, longitude, record.place) }, small = true, plain = true)
         }
     }
 
@@ -345,24 +347,6 @@ fun WhenAndWhere(record: Record, onEdit: ((Record) -> Record) -> Unit) {
                 }) { Text("Set") }
             },
             dismissButton = { TextButton({ timing = false }) { Text("Leave it") } },
-        )
-    }
-    if (placing) {
-        var text by remember { mutableStateOf(record.place.orEmpty()) }
-        fun save() {
-            placing = false
-            if (text != record.place.orEmpty()) onEdit { it.copy(place = text.trim().ifBlank { null }) }
-        }
-        AlertDialog(
-            onDismissRequest = ::save,
-            title = { Text("Where was it?") },
-            text = {
-                OutlinedTextField(
-                    text, { text = it }, placeholder = { Text("Amager Fælled") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = { TextButton(::save) { Text("Save") } },
         )
     }
 }

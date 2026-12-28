@@ -2,8 +2,8 @@ name: packs
 
 # The data the app downloads (VERIFICATION §100). Two ways to run:
 #
-#   On its own, when packs.json changes on main: publishes the packs it describes if they are
-#   not published yet. The first set is cut from v0.23.0, the last app that carried everything.
+#   On its own, when packs.json changes on main: publishes the map it describes if that is not
+#   published yet (§103).
 #
 #   By hand, with a new tag such as `data-2`, after retraining or changing the photographs:
 #   makes every pack from source, publishes them, and leaves the new packs.json as an artefact
@@ -37,17 +37,12 @@ jobs:
         if: ${{ !inputs.tag }}
         run: |
           if python3 training/tools/check_packs.py --once; then exit 0; fi
-          TAG=$(python3 -c "import json;print(json.load(open('app/src/main/assets/packs.json'))['tag'])")
-          if [ "${TAG}" != "data-1" ]; then
-            echo "::error::${TAG} is not published. Run this workflow by hand to make it."
-            exit 1
-          fi
-          gh release download v0.23.0 --pattern '*.apk' --output last-whole.apk
-          python3 training/tools/build_packs.py --apk last-whole.apk --tag "${TAG}" --out packs --check
-          # A prerelease, so that the newest *app* is still what "latest" means.
-          gh release view "${TAG}" >/dev/null 2>&1 || gh release create "${TAG}" --prerelease \
-            --target "${GITHUB_SHA}" --title "Data for the app (${TAG})" \
-            --notes "Fetched by the app itself. There is nothing here to install."
+          # What can be missing is a new map: everything else is made by hand, below. Cut from the
+          # day shared/map/source.json names, and only published if it is the map that was tested.
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          go install github.com/protomaps/go-pmtiles@v1.31.2
+          TAG=$(python3 -c "import json;print([p for p in json.load(open('app/src/main/assets/packs.json'))['packs'] if p['name'] == 'map'][0]['url'].split('/')[-2])")
+          python3 training/tools/build_map.py --tag "${TAG}" --out packs --check
           gh release upload "${TAG}" packs/* --clobber
           python3 training/tools/check_packs.py
 

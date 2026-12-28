@@ -112,7 +112,13 @@ class PacksTest {
 
     @Test fun `the packs this version names are real ones`() {
         val wanted = Packs.read(File("src/main/assets/packs.json").readText())
-        assertEquals(listOf(Packs.PHOTOS, Packs.PHOTO_MODEL, Packs.SOUND_MODEL, Packs.SOUNDS), wanted.map { it.name })
+        assertEquals(listOf(Packs.PHOTOS, Packs.PHOTO_MODEL, Packs.SOUND_MODEL, Packs.SOUNDS, Packs.MAP, Packs.WORLD), wanted.map { it.name })
+    }
+
+    @Test fun `a download says what is in it`() {
+        assertEquals("Map", contents(listOf(Packs.MAP, Packs.WORLD)))
+        assertEquals("Photos and sounds", contents(listOf(Packs.PHOTOS, Packs.SOUNDS)))
+        assertEquals("Photos, sounds, models and map", contents(Packs.read(File("src/main/assets/packs.json").readText()).map { it.name }))
     }
 
     private val release = """{"tag_name":"v0.25.0","name":"x","assets":[

@@ -26,7 +26,8 @@ def test_nothing_a_pack_is_made_from_has_changed_since() -> None:
 
 
 def test_a_pack_is_named_after_what_is_in_it() -> None:
-    assert [p["name"] for p in packs()] == ["photos", "photo-model", "sound-model", "sounds"]
+    assert [p["name"] for p in packs()] == [
+        "photos", "photo-model", "sound-model", "sounds", "map", "world"]
     for pack in packs():
         assert pack["sha256"][:10] in pack["file"]
         assert pack["url"].endswith("/" + pack["file"])

@@ -86,6 +86,7 @@ fun ResultScreen(
     onName: () -> Unit,
     onAddPhoto: () -> Unit,
     onCompare: (Int) -> Unit,
+    onWhere: () -> Unit,
     onEdit: ((Record) -> Record) -> Unit,
     onOpenPhoto: (Viewing) -> Unit,
     onBack: () -> Unit,
@@ -191,7 +192,7 @@ fun ResultScreen(
                 record?.let {
                     Column(Modifier.padding(Sides)) {
                         Heading("When and where")
-                        WhenAndWhere(it, onEdit)
+                        WhenAndWhere(it, onEdit, onWhere)
                     }
                 }
             }

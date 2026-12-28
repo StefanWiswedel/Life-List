@@ -132,6 +132,8 @@ class Packs(
         const val PHOTO_MODEL = "photo-model"
         const val SOUND_MODEL = "sound-model"
         const val SOUNDS = "sounds"
+        const val MAP = "map"
+        const val WORLD = "world"
 
         /** What a phone needs left over to go on being a phone. */
         private const val SPARE = 200_000_000L

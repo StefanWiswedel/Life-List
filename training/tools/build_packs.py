@@ -66,6 +66,33 @@ def write_zip(target: Path, names: list[str], read: Callable[[str], bytes]) -> N
             out.writestr(zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0)), read(name))
 
 
+def row_of(name: str, rough: Path, tag: str, sources: tuple[str, ...]) -> dict:
+    """Give a finished file the name its contents earn, and describe it."""
+    sha = digest(rough)
+    file = rough.with_name(f"{name}-{sha[:10]}{rough.suffix}")
+    rough.rename(file)
+    return {
+        "name": name, "file": file.name, "url": f"{DOWNLOADS}/{tag}/{file.name}",
+        "size": file.stat().st_size, "sha256": sha, "made_from": made_from(sources),
+    }
+
+
+def settle(rows: list[dict], check: bool, tag: str | None = None) -> int:
+    """Write these rows into packs.json beside the ones that were not made this time."""
+    before = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    made = {row["name"]: row for row in rows}
+    packs = [made.pop(row["name"], row) for row in before["packs"]] + list(made.values())
+    text = json.dumps({"tag": tag or before["tag"], "packs": packs}, indent=2) + "\n"
+    if not check:
+        MANIFEST.write_text(text, encoding="utf-8")
+    elif text != MANIFEST.read_text(encoding="utf-8"):
+        print(f"not what {MANIFEST} describes:\n{text}")
+        return 1
+    else:
+        print("exactly what packs.json describes")
+    return 0
+
+
 def build(names: list[str], read: Callable[[str], bytes], tag: str, out: Path) -> list[dict]:
     out.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -73,19 +100,13 @@ def build(names: list[str], read: Callable[[str], bytes], tag: str, out: Path) -
         members = [n for n in names if n.startswith(inside)]
         if not members:
             raise SystemExit(f"nothing for {name}: looked for {inside}")
-        rough = out / f"{name}.tmp"
+        rough = out / f"{name}.{extension}"
         if extension == "zip":
             write_zip(rough, members, read)
         else:
             rough.write_bytes(read(members[0]))
-        sha = digest(rough)
-        file = f"{name}-{sha[:10]}.{extension}"
-        rough.rename(out / file)
-        rows.append({
-            "name": name, "file": file, "url": f"{DOWNLOADS}/{tag}/{file}",
-            "size": (out / file).stat().st_size, "sha256": sha, "made_from": made_from(sources),
-        })
-        print(f"{file}: {rows[-1]['size'] / 1e6:.1f} MB, {len(members)} inside")
+        rows.append(row_of(name, rough, tag, sources))
+        print(f"{rows[-1]['file']}: {rows[-1]['size'] / 1e6:.1f} MB, {len(members)} inside")
     return rows
 
 
@@ -109,15 +130,7 @@ def main() -> int:
         names = [path.relative_to(args.assets).as_posix() for path in files]
         packs = build(names, lambda n: (args.assets / n).read_bytes(), args.tag, args.out)
 
-    text = json.dumps({"tag": args.tag, "packs": packs}, indent=2) + "\n"
-    if args.check:
-        if text != MANIFEST.read_text(encoding="utf-8"):
-            print(f"not what {MANIFEST} describes:\n{text}")
-            return 1
-        print("exactly what packs.json describes")
-        return 0
-    MANIFEST.write_text(text, encoding="utf-8")
-    return 0
+    return settle(packs, args.check, args.tag)
 
 
 if __name__ == "__main__":

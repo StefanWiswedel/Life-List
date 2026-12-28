@@ -4603,6 +4603,39 @@ from every row of the listening screen to Settings.
 
 ---
 
+## 103. A map after all (28 Dec 2026)
+
+"I am adding some stuff from memory. I know the date will be wrong but at least I can get the
+approximate location. I would also like to view all of my sightings on a map." §35 said what it
+would be if it came back, and it is that, downloaded rather than streamed.
+
+**Two files**, cut from the Protomaps build of 28 December: Denmark to zoom 12 (133 MB) and the world
+to zoom 5 (15 MB), so a sighting in Cape Town has a coastline under it. Zoom 13 would have been
+262 MB; "approximate" does not need it. The same day cut twice is the same bytes, so `packs.yml`
+makes them itself and publishes only if they match. Protomaps keeps a day for about a week.
+
+**A place you give is yours.** `LocationSource.YOU` is never replaced by the phone or by a photograph
+added later. Moving the pin clears the old name, which belonged to the old spot.
+
+**Pins that share a spot are listed.** The phone's position is only good to a kilometre or two and
+many sightings have the very same one, so zooming would never part them.
+
+**The library** wanted precise location and wifi state; both are taken out of the manifest. The OpenGL
+build, not the default Vulkan one, as the longer proven of the two.
+
+**Tested on Android**, for the first time in this project: an emulator with no KVM, which takes three
+minutes to boot and half a minute a page.
+
+    ANDROID_I_WANT_MY_TCG=yes emulator -avd t64 -accel off -no-window -gpu swangle_indirect
+
+With `-gpu swiftshader_indirect` every label on the map is missing and nothing says why. That is the
+emulator. Opened, zoomed, listed, moved a pin and saved it. Not tested: looking a place up by name,
+because the emulator has no geocoder; and speed on a phone.
+
+**"You named it." is gone** except where the app had thought otherwise.
+
+---
+
 ## Open questions
 
 1. **Inference backend.** Accept the CPU-EP-first proposal in §1 above, or hold NNAPI as the

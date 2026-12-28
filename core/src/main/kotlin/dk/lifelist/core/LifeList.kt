@@ -97,6 +97,9 @@ enum class LocationSource {
 
     /** The phone's fix at the moment the record was kept. Right for a photo taken just now. */
     DEVICE,
+
+    /** Put there by hand, on the map. Nothing the phone or a photograph says replaces it. */
+    YOU,
 }
 
 /** The groups the list is broken into — BUILD.md §4.2, and what Seek gets right. */
