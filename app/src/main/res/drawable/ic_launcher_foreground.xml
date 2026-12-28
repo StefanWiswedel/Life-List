@@ -1,49 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    A moth, seen from above.
+    A butterfly made of the home screen: the bands of Birds, Insects, Plants and Fungi, in the
+    colours Theme.kt gives them, on the white of the page.
 
-    Chosen over a leaf, a tick and a taxonomy diagram because it is the thing this app is
-    actually pointed at, and because every competitor's icon is a green leaf. Drawn inside the
-    66dp safe circle of the 108dp adaptive canvas — the antennae are the outermost points and
-    they clear it — so nothing is lost when a launcher masks it to a circle, a squircle or a
-    rounded square.
-
-    Two wing pairs rather than one: a butterfly's silhouette is a pair of ovals, a moth's is
-    swept-back forewings over smaller hindwings, and at 48px that difference is most of what
-    tells them apart.
+    The bands are one gradient with hard stops, not a clip: a clip in a vector has jagged edges.
+    Everything is inside the 66dp circle no launcher cuts into.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.9" android:scaleY="0.9">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.8" android:scaleY="0.8">
+        <path android:pathData="M54,41 L30,30 C25,28 21,31 22,37 L25,51 C26,57 30,60 36,60 L42,60 C36,63 34,68 36,74 C38,80 44,81 48,77 L54,69 Z M54,41 L78,30 C83,28 87,31 86,37 L83,51 C82,57 78,60 72,60 L66,60 C72,63 74,68 72,74 C70,80 64,81 60,77 L54,69 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="29.2" android:endX="0" android:endY="79">
+                    <item android:offset="0.0000" android:color="#17527F" />
+                    <item android:offset="0.2500" android:color="#17527F" />
+                    <item android:offset="0.2500" android:color="#8F5200" />
+                    <item android:offset="0.5000" android:color="#8F5200" />
+                    <item android:offset="0.5000" android:color="#2C6636" />
+                    <item android:offset="0.7500" android:color="#2C6636" />
+                    <item android:offset="0.7500" android:color="#7A2F52" />
+                    <item android:offset="1.0000" android:color="#7A2F52" />
+                </gradient>
+            </aapt:attr>
+        </path>
         <path
-            android:fillColor="#FBF7F0"
-            android:pathData="M54,44 C46,33 34,28 27,32 C20,36 21,48 29,55 C36,61 47,62 54,58 Z" />
-        <path
-            android:fillColor="#FBF7F0"
-            android:pathData="M54,44 C62,33 74,28 81,32 C88,36 87,48 79,55 C72,61 61,62 54,58 Z" />
-        <path
-            android:fillColor="#FBF7F0"
-            android:fillAlpha="0.72"
-            android:pathData="M54,58 C48,60 40,64 37,70 C34,76 39,81 45,79 C50,77 53,70 54,64 Z" />
-        <path
-            android:fillColor="#FBF7F0"
-            android:fillAlpha="0.72"
-            android:pathData="M54,58 C60,60 68,64 71,70 C74,76 69,81 63,79 C58,77 55,70 54,64 Z" />
-        <path
-            android:fillColor="#D9A339"
-            android:pathData="M54,36 C57,36 58,40 58,46 C58,56 56,66 54,72 C52,66 50,56 50,46 C50,40 51,36 54,36 Z" />
-        <path
-            android:strokeColor="#D9A339"
-            android:strokeWidth="2.4"
+            android:strokeColor="#17527F"
+            android:strokeWidth="2.8"
             android:strokeLineCap="round"
-            android:pathData="M51,35 C46,29 41,26 36,26" />
-        <path
-            android:strokeColor="#D9A339"
-            android:strokeWidth="2.4"
-            android:strokeLineCap="round"
-            android:pathData="M57,35 C62,29 67,26 72,26" />
+            android:pathData="M52,40 C50,33 46,29 41,27 M56,40 C58,33 62,29 67,27" />
     </group>
 </vector>

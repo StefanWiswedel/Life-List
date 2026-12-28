@@ -1,5 +1,24 @@
 package dk.lifelist.app
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Color as Tone
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -131,6 +150,24 @@ class ScreenshotTest {
                 Notice("update", "Version 0.25.0 is out", "70 MB", "Update"),
             ),
         )
+    }
+
+    /** As launchers cut it: a circle, a rounded square, and the themed one. */
+    @Test fun `the icon`() = shoot {
+        @Composable fun Cut(drawable: Int, size: Int, shape: Shape, ground: Tone, tint: Tone? = null) =
+            Box(Modifier.size(size.dp).clip(shape).background(ground), contentAlignment = Alignment.Center) {
+                Image(
+                    painterResource(drawable), null, Modifier.requiredSize((size * 1.5f).dp),
+                    colorFilter = tint?.let { ColorFilter.tint(it) },
+                )
+            }
+        Column(Modifier.fillMaxSize().background(Tone(0xFFCFD6DC)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            for (size in listOf(160, 56)) {
+                Cut(R.drawable.ic_launcher_foreground, size, CircleShape, Tone.White)
+                Cut(R.drawable.ic_launcher_foreground, size, RoundedCornerShape(28), Tone.White)
+                Cut(R.drawable.ic_launcher_monochrome, size, CircleShape, Tone(0xFFD3E3F5), Tone(0xFF22405F))
+            }
+        }
     }
 
     @Test fun `home, first time`() = shoot { HomeScreen(book, emptyList(), 0, {}, {}) }

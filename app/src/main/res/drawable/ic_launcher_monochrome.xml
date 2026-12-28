@@ -1,41 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The themed-icon variant. Only the alpha channel is read, so the wings cannot be told apart
-    from the body by colour — the hindwings are drawn at a lower alpha instead, which is the
-    one distinction the channel can carry.
+    The themed-icon variant. Android takes only its shape, so gaps stand in for the colours.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.9" android:scaleY="0.9">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.8" android:scaleY="0.8">
+        <path android:pathData="M54,41 L30,30 C25,28 21,31 22,37 L25,51 C26,57 30,60 36,60 L42,60 C36,63 34,68 36,74 C38,80 44,81 48,77 L54,69 Z M54,41 L78,30 C83,28 87,31 86,37 L83,51 C82,57 78,60 72,60 L66,60 C72,63 74,68 72,74 C70,80 64,81 60,77 L54,69 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="29.2" android:endX="0" android:endY="79">
+                    <item android:offset="0.0000" android:color="#FF000000" />
+                    <item android:offset="0.2179" android:color="#FF000000" />
+                    <item android:offset="0.2179" android:color="#00000000" />
+                    <item android:offset="0.2821" android:color="#00000000" />
+                    <item android:offset="0.2821" android:color="#FF000000" />
+                    <item android:offset="0.4679" android:color="#FF000000" />
+                    <item android:offset="0.4679" android:color="#00000000" />
+                    <item android:offset="0.5321" android:color="#00000000" />
+                    <item android:offset="0.5321" android:color="#FF000000" />
+                    <item android:offset="0.7179" android:color="#FF000000" />
+                    <item android:offset="0.7179" android:color="#00000000" />
+                    <item android:offset="0.7821" android:color="#00000000" />
+                    <item android:offset="0.7821" android:color="#FF000000" />
+                    <item android:offset="1.0000" android:color="#FF000000" />
+                </gradient>
+            </aapt:attr>
+        </path>
         <path
-            android:fillColor="#000000"
-            android:pathData="M54,44 C46,33 34,28 27,32 C20,36 21,48 29,55 C36,61 47,62 54,58 Z" />
-        <path
-            android:fillColor="#000000"
-            android:pathData="M54,44 C62,33 74,28 81,32 C88,36 87,48 79,55 C72,61 61,62 54,58 Z" />
-        <path
-            android:fillColor="#000000"
-            android:fillAlpha="0.55"
-            android:pathData="M54,58 C48,60 40,64 37,70 C34,76 39,81 45,79 C50,77 53,70 54,64 Z" />
-        <path
-            android:fillColor="#000000"
-            android:fillAlpha="0.55"
-            android:pathData="M54,58 C60,60 68,64 71,70 C74,76 69,81 63,79 C58,77 55,70 54,64 Z" />
-        <path
-            android:fillColor="#000000"
-            android:pathData="M54,36 C57,36 58,40 58,46 C58,56 56,66 54,72 C52,66 50,56 50,46 C50,40 51,36 54,36 Z" />
-        <path
-            android:strokeColor="#000000"
-            android:strokeWidth="2.4"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="2.8"
             android:strokeLineCap="round"
-            android:pathData="M51,35 C46,29 41,26 36,26" />
-        <path
-            android:strokeColor="#000000"
-            android:strokeWidth="2.4"
-            android:strokeLineCap="round"
-            android:pathData="M57,35 C62,29 67,26 72,26" />
+            android:pathData="M52,40 C50,33 46,29 41,27 M56,40 C58,33 62,29 67,27" />
     </group>
 </vector>
