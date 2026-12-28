@@ -143,7 +143,7 @@ fun FindScreen(
                 if (!vague && !reading) unsure()
                 if (result.hits.isEmpty() && found?.first == typed) item(key = "none") {
                     Text(
-                        "Nothing on the Danish list matches that. Check the spelling, or try the group it belongs to.",
+                        "No match on the Danish list",
                         modifier = Modifier.padding(16.dp),
                     )
                 }
@@ -180,15 +180,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.before(
 ) {
     fun title(text: String) = item(key = text) { Heading(text, Modifier.padding(16.dp, 18.dp, 16.dp, 4.dp)) }
 
-    if (why == Why.Read) {
-        item {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Tap a name to read about it. Tap + to add it to your list.", color = Look.Soft)
-                Text("Spelling need not be exact. Try “seven”, “musvit” or “fly agric”.", color = Look.Soft)
-            }
-        }
-        return
-    }
+    if (why == Why.Read) return
     suggestions.original?.let { id ->
         item(key = "original") {
             Press(
@@ -198,7 +190,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.before(
         }
     }
     if (why !is Why.Rename) item(key = "noname") {
-        Press("I don't know the name. Help me work it out", onNoName, Modifier.fillMaxWidth().padding(16.dp, 14.dp, 16.dp, 0.dp))
+        Press("I don't know the name", onNoName, Modifier.fillMaxWidth().padding(16.dp, 14.dp, 16.dp, 0.dp))
     }
     if (suggestions.guesses.isNotEmpty()) {
         title("The app's guesses")
@@ -337,12 +329,8 @@ fun DraftsScreen(
 ) {
     Column(Modifier.fillMaxSize().background(Color.White)) {
         Top("Not added yet", onBack)
-        Text(
-            "Kept safe, but not on your list. Open one to decide.",
-            color = Look.Soft, modifier = Modifier.padding(16.dp, 0.dp, 16.dp, 10.dp),
-        )
         LazyColumn(Modifier.weight(1f)) {
-            if (drafts.isEmpty()) item { Text("Nothing waiting.", Modifier.padding(16.dp)) }
+            if (drafts.isEmpty()) item { Text("Nothing here", Modifier.padding(16.dp)) }
             items(drafts.sortedByDescending { it.at }, key = { it.record.id }) { (record, _) ->
                 Line(
                     title = AnnotatedString(

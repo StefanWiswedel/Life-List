@@ -54,9 +54,8 @@ class JudgeTest {
         assertTrue(dots.answer.taxonId != 0 && anchor.answer.taxonId != 0)
     }
 
-    @Test fun `an answer that settles it says the answer helped`() {
+    @Test fun `an answer that settles it names the species`() {
         val judged = judge(mapOf(question.key to option(german)))
         assertEquals(german, judged.answer.taxonId)
-        assertTrue(judged.outcome(false).helped)
     }
 }

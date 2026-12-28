@@ -40,13 +40,6 @@ fun CrashSheet(report: String, onDismiss: () -> Unit) {
         Column(Modifier.padding(horizontal = 22.dp).padding(bottom = 30.dp)) {
             Text("The app closed unexpectedly", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(8.dp))
-            Text(
-                "Nothing on your list was lost. Sending this back is the fastest way to get " +
-                    "it fixed — it is a stack trace and your device model, nothing else.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
             Spacer(Modifier.height(16.dp))
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,

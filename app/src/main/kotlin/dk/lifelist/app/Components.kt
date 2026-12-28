@@ -566,9 +566,6 @@ fun Sureness(probability: Float, needed: Float?, words: String, modifier: Modifi
                 }
             }
         }
-        needed?.let {
-            Quiet("The mark is the ${Math.round(it * 100)}% it needs before it commits.", Modifier.padding(top = 4.dp))
-        }
     }
 }
 

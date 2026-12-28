@@ -49,14 +49,6 @@ fun ThresholdSheet(
     Sheet(onDismiss) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             Text("How sure do you want to be?", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Below this, the app answers at a coarser rank instead of guessing a species. " +
-                    "Ask for more and you will see more genus and family answers, and fewer " +
-                    "wrong ones.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Spacer(Modifier.height(16.dp))
 
             for (option in table.targets.ifEmpty { listOf(target) }) {
@@ -68,47 +60,24 @@ fun ThresholdSheet(
                 Spacer(Modifier.height(8.dp))
             }
 
-            if (certainty != null) {
+            certainty?.let(::forThisAnswer)?.let {
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    forThisAnswer(certainty),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
 /**
- * What the setting means for the thing on screen right now.
- *
- * Three cases, and the two awkward ones are the reason this text exists. A target the model
- * cannot reach must not be reported as reached, and a group with too few test photographs to
- * measure must not have a number invented for it.
+ * Said only when the setting is not what this group will get: a target the model cannot reach
+ * must not look reached, and one nobody could measure must not look measured.
  */
-internal fun forThisAnswer(certainty: Certainty): String {
-    val delivered = certainty.delivered
-    val group = certainty.group.lowercase()
-    return when {
-        delivered == null ->
-            "There were too few test photographs of ${group} to measure this, so this one uses " +
-                "the standard ${percent(certainty.threshold)} instead."
-        certainty.reached ->
-            "For ${group}, that means committing above ${percent(certainty.threshold)} — right " +
-                "about ${percent(delivered)} of the time, measured on ${count(certainty.n)} " +
-                "photographs it had never seen."
-        else ->
-            "${percent(certainty.target)} is out of reach for ${group}: at its best the model " +
-                "is right ${percent(delivered)} of the time, on ${count(certainty.n)} " +
-                "photographs. This is that best."
-    }
+internal fun forThisAnswer(certainty: Certainty): String? = when (val delivered = certainty.delivered) {
+    null -> "${certainty.group}: not measured, too few test photos"
+    else -> "${certainty.group}: ${percent(delivered)} at best".takeIf { !certainty.reached }
 }
 
 private fun percent(value: Float) = "${(value * 100).roundToInt()}%"
-
-private fun count(n: Int): String =
-    n.toString().reversed().chunked(3).joinToString(",").reversed()
 
 @Composable
 private fun TargetRow(target: Float, selected: Boolean, onSelect: () -> Unit) {
@@ -142,7 +111,7 @@ private fun TargetRow(target: Float, selected: Boolean, onSelect: () -> Unit) {
 }
 
 private fun blurb(target: Float): String = when {
-    target <= 0.90f -> "More species named, and about one answer in ten wrong"
-    target <= 0.95f -> "The balance most days — some answers stop at genus or family"
-    else -> "Cautious. Many answers will stop above species, and a few groups cannot get here"
+    target <= 0.90f -> "Names more species"
+    target <= 0.95f -> "Balanced"
+    else -> "Names fewer species"
 }

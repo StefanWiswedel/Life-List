@@ -108,11 +108,10 @@ class WholeAppTest {
     // -- the data ------------------------------------------------------------------------
 
     @Test fun `without its data the app says so, and everything else works`() {
-        waitFor("Life List needs its data")
-        waitFor("736 MB, once")
+        waitFor("Photos, sounds and models")
+        waitFor("736 MB")
         shot("home-no-data")
         app.onNodeWithContentDescription("Settings and backup").performClick()
-        waitFor("736 MB of data is not downloaded yet")
         waitFor("Look for a new version")
         shot("settings")
     }
@@ -217,9 +216,9 @@ class WholeAppTest {
         shot("lookalikes-groups")
         tap("Birds")
         waitFor("Which shape is it like?")
-        tap("Not sure, skip")
+        tap("Skip")
         waitFor("About how big?")
-        tap("Not sure, skip")
+        tap("Skip")
         waitFor("Add it as birds")
         tap("Add it as birds")
         app.waitUntil(5_000) { list().size == 1 }
@@ -262,7 +261,7 @@ class WholeAppTest {
         app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Strong bill"))
         tap("Strong bill"); tap("Next")
         waitFor("About how big?")
-        tap("Not sure, skip")
+        tap("Skip")
         waitFor("Hooded Crow")
         tap("Hooded Crow")
         waitFor("In Denmark")
@@ -283,7 +282,7 @@ class WholeAppTest {
         tap("Describe"); waitFor("What kind of thing was it?"); tap("Birds")
         waitFor("Which shape is it like?")
         app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Strong bill"))
-        tap("Strong bill"); tap("Next"); waitFor("About how big?"); tap("Not sure, skip")
+        tap("Strong bill"); tap("Next"); waitFor("About how big?"); tap("Skip")
         waitFor("Hooded Crow"); tap("Hooded Crow")
         waitFor("Not sure. Add it as")
         tap("Not sure. Add it as")
@@ -300,7 +299,7 @@ class WholeAppTest {
         app.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Hovers, often striped"))
         tap("Hovers, often striped")
         tap("Next")
-        waitFor("The bars are drawn at real size")
+        waitFor("Body length, actual size")
         shot("sizes-insects")
         tap("12 mm")
         waitFor("Not sure. Add it as")
@@ -342,7 +341,7 @@ class WholeAppTest {
         pick()
         waitFor("No answer this time")
         shot("no-model")
-        waitFor("data is not downloaded yet")
+        waitFor("The photo model is not downloaded")
         for (invented in listOf("Tortoiseshell", "Mallard", "Carabus", "%")) assertTrue(invented, !there(invented))
         assertEquals("already safe", 1, waiting().size)
 
@@ -381,7 +380,7 @@ class WholeAppTest {
         app.waitUntil(5_000) { list().size == 1 }
         assertEquals(1, list().single().photoPaths.size)
         tap("Open sighting")
-        waitFor("Changes save by themselves")
+        waitFor("Add photo or sound")
         shot("sighting")
     }
 
@@ -437,7 +436,7 @@ class WholeAppTest {
         wasp()
         waitFor("Vespula wasps")
         tap("Vespula wasps")
-        waitFor("Changes save by themselves")
+        waitFor("Add photo or sound")
         app.onNode(hasSetTextAction() and hasText("Notes")).performScrollTo().performTextInput("three on the canal")
         back()
         app.waitUntil(5_000) { list().single().notes == "three on the canal" }
@@ -447,7 +446,7 @@ class WholeAppTest {
         wasp()
         waitFor("Vespula wasps")
         tap("Vespula wasps")
-        waitFor("Changes save by themselves")
+        waitFor("Add photo or sound")
         app.onNodeWithContentDescription("More").performClick()
         tap("Delete this sighting")
         app.waitUntil(5_000) { list().isEmpty() }

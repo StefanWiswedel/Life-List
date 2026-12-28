@@ -183,7 +183,7 @@ private fun Shapes(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) { Quiet("Go by shape, not colour. Choose two if you are torn.") }
+            item(span = { GridItemSpan(maxLineSpan) }) { Quiet("Pick one or two") }
             outlines.groupBy { it.heading }.forEach { (heading, inside) ->
                 if (heading.isNotEmpty()) item(key = heading, span = { GridItemSpan(maxLineSpan) }) {
                     Heading(heading, Modifier.padding(top = 12.dp))
@@ -224,7 +224,7 @@ private fun Shapes(
             }
         }
         Actions {
-            if (chosen.isEmpty()) Press("Not sure, skip this", onNext, Modifier.fillMaxWidth())
+            if (chosen.isEmpty()) Press("Skip", onNext, Modifier.fillMaxWidth())
             else Press("Next", onNext, Modifier.fillMaxWidth(), main = true)
         }
     }
@@ -244,7 +244,7 @@ private fun Sizes(group: String, steps: List<SizeStep>, chosen: Int?, onChoose: 
         LazyColumn(Modifier.weight(1f)) {
             if (group != "Birds") item {
                 Quiet(
-                    "The bars are drawn at real size. Body only, without legs, wings or antennae.",
+                    "Body length, actual size",
                     Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp),
                 )
             }
@@ -275,7 +275,7 @@ private fun Sizes(group: String, steps: List<SizeStep>, chosen: Int?, onChoose: 
                 }
             }
         }
-        Actions { Press("Not sure, skip this", { onChoose(null) }, Modifier.fillMaxWidth()) }
+        Actions { Press("Skip", { onChoose(null) }, Modifier.fillMaxWidth()) }
     }
 }
 
@@ -362,9 +362,6 @@ private fun Photos(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Quiet(if (month == null) "Most recorded in Denmark first." else "Likeliest in Denmark in ${monthName(month)} first.")
-            }
             items(ranked.take(many), key = { it.taxonId }) { species ->
                 // To the whole page about it. A photograph and a name was not enough to decide on.
                 Column(Modifier.clickable(role = Role.Button) { onOpen(species.taxonId, Pick(why, typed, broad)) }) {

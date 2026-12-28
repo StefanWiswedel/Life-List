@@ -115,7 +115,7 @@ fun SpeciesScreen(
                 } else {
                     Box(Modifier.fillMaxWidth().statusBarsPadding().height(120.dp)) {
                         if (yourPhoto == null && !pictures.has(taxonId)) {
-                            Tag("No photo of this one", Modifier.align(Alignment.BottomStart))
+                            Tag("No photo", Modifier.align(Alignment.BottomStart))
                         }
                     }
                 }
@@ -152,7 +152,7 @@ fun SpeciesScreen(
                     Line(
                         title = AnnotatedString(day(record.observedAt)),
                         second = AnnotatedString(
-                            listOfNotNull(record.place ?: "No place", "heard".takeIf { record.heard }).joinToString(", ")
+                            listOfNotNull(record.place, "heard".takeIf { record.heard }).joinToString(", ")
                         ),
                         start = { Thumb(record.photoPath, taxonId, 56.dp) },
                         end = { Onwards() },
@@ -178,25 +178,15 @@ fun SpeciesScreen(
                     PlayButton("Hear it", playing == path) { onPlay(path) }
                     about.clipCredit(taxonId)?.let { Quiet("Recording by ${it.credit}, ${it.licence}") }
                 }
-                val sees = book.checklist.species[taxonId]?.identifiable == true
-                Quiet(
-                    when {
-                        sees && book.canHear(taxonId) -> "The camera and the microphone can both name it."
-                        sees -> "The camera can name it."
-                        book.canHear(taxonId) -> "The microphone can name it. The camera cannot."
-                        else -> "The app cannot name this one itself, so add it by name."
-                    }
-                )
             }
 
             text?.let { (article, differences) ->
                 if (differences.isNotEmpty()) Part("Telling it apart") {
                     differences.flatMap { it.says }.forEach { Text("“$it”") }
-                    Quiet("From Wikipedia. It narrows the answer without settling it.")
+                    Quiet("From Wikipedia")
                 }
                 Part("About") {
-                    if (article == null) Text("Nothing written about this one in the app.", color = Look.Soft)
-                    else {
+                    if (article != null) {
                         Text(article.extract)
                         Quiet("From Wikipedia, CC BY-SA 4.0")
                     }

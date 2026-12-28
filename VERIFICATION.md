@@ -4591,6 +4591,18 @@ with HEAD gets a 401. `check_packs.py` now fetches one byte.
 
 ---
 
+## 102. Fewer words (28 Dec 2026)
+
+"There is a lot of helper text in the app that seems superfluous and also makes the app feel more AI
+than it needs to." Every string was read and about forty went: what the camera can name, what a mark
+on a bar means, that a photograph is safe, that changes save themselves, how to phrase a search.
+
+Kept: errors that say what to do, the size of a download, that a backup leaves out what is not added,
+"Body length, actual size" (the bars cannot be answered without it), and credits. BirdNET's moved
+from every row of the listening screen to Settings.
+
+---
+
 ## Open questions
 
 1. **Inference backend.** Accept the CPU-EP-first proposal in §1 above, or hold NNAPI as the

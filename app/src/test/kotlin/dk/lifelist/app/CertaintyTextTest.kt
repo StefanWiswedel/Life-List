@@ -3,6 +3,7 @@ package dk.lifelist.app
 import dk.lifelist.core.Certainty
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,32 +26,19 @@ class CertaintyTextTest {
     ) = Certainty(group, target, threshold, delivered, reached, n)
 
     @Test
-    fun `a reached target says what it costs and what it buys`() {
-        val text = certainty("Birds", 0.95f, 0.82f, 0.954f, reached = true, n = 3387)
-            .let(::forThisAnswer)
-
-        assertTrue(text, "82%" in text)
-        assertTrue(text, "95%" in text)
-        assertTrue(text, "3,387" in text)
+    fun `a target that is met needs no comment`() {
+        assertNull(forThisAnswer(certainty("Birds", 0.95f, 0.82f, 0.954f, reached = true, n = 3387)))
     }
 
     @Test
     fun `an unreached target says so instead of repeating the promise`() {
-        val text = certainty("Mammals", 0.95f, 0.92f, 0.897f, reached = false, n = 497)
-            .let(::forThisAnswer)
-
-        assertTrue(text, "out of reach" in text)
-        assertTrue(text, "90%" in text)
-        assertFalse(text, "right about 95%" in text)
+        assertEquals("Mammals: 90% at best", forThisAnswer(certainty("Mammals", 0.95f, 0.92f, 0.897f, reached = false, n = 497)))
     }
 
     @Test
     fun `an unmeasured group admits there is no number`() {
-        val text = certainty("Reptiles", 0.95f, 0.70f, null, reached = false, n = 0)
-            .let(::forThisAnswer)
-
-        assertTrue(text, "too few" in text)
-        assertTrue(text, "70%" in text)
+        val text = forThisAnswer(certainty("Reptiles", 0.95f, 0.70f, null, reached = false, n = 0))!!
+        assertTrue(text, "not measured" in text)
     }
 
     // -- reading the shipped table ----------------------------------------------

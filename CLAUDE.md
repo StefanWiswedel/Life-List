@@ -125,6 +125,9 @@ When trading off, trade in favour of a record being keepable at the rank the evi
   everything wrongly and looks healthy. Change `head.npz`, the leaves, or a photo index and
   `test_packs.py` fails until new packs are cut (§100).
 
+- **The screen does not explain itself.** Labels, facts, errors with something to do about them, and
+  the credits licences ask for. No reassurance, no how-it-works, no tips (§102). The reasons go here.
+
 ## Environment constraints that shaped the above
 
 A cloud sandbox wrote most of this and could not reach Maven Central, Google's Maven, the Gradle

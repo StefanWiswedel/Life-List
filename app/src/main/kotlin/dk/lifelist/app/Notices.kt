@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 data class Notice(
     val key: String,
     val title: String,
-    val line: String,
+    val line: String? = null,
     val action: String? = null,
     /** 0 to 1 while something is arriving. */
     val progress: Float? = null,
@@ -34,7 +34,7 @@ fun NoticeRow(notice: Notice, modifier: Modifier = Modifier) {
         Row(Modifier.padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(notice.title, fontWeight = FontWeight.SemiBold)
-                Text(notice.line, style = MaterialTheme.typography.bodySmall)
+                notice.line?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 notice.progress?.let {
                     LinearProgressIndicator(
                         progress = { it }, Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp),
@@ -51,22 +51,13 @@ fun NoticeRow(notice: Notice, modifier: Modifier = Modifier) {
 /** What the data has to say for itself, or null when it is all here. */
 fun packNotice(state: Packs.State, missing: List<Pack>, onFetch: () -> Unit, onPause: () -> Unit): Notice? {
     if (!state.looked || missing.isEmpty()) return null
-    val size = megabytes(missing.sumOf { it.size })
-    val names = missing.map { it.name }
-    val what = when {
-        Packs.PHOTO_MODEL in names && Packs.SOUND_MODEL in names -> "Life List needs its data"
-        Packs.PHOTO_MODEL in names -> "Naming photos needs a download"
-        Packs.SOUND_MODEL in names -> "Naming sounds needs a download"
-        else -> "Species photos and sounds need a download"
-    }
+    val far = "${state.arrived / 1_000_000} of ${megabytes(state.toCome)}"
     return when {
         state.running -> Notice(
-            "data", "Downloading, ${state.arrived / 1_000_000} of ${megabytes(state.toCome)}",
-            "Keep the app open. If it stops, it carries on from the same place.",
-            "Pause", (state.arrived.toFloat() / state.toCome).coerceIn(0f, 1f), onPause,
+            "data", "Downloading", far, "Pause", (state.arrived.toFloat() / state.toCome).coerceIn(0f, 1f), onPause,
         )
-        state.trouble != null -> Notice("data", "The download stopped", state.trouble, "Carry on", onAction = onFetch)
-        state.toCome > 0 -> Notice("data", "Download paused", "What arrived is kept.", "Carry on", onAction = onFetch)
-        else -> Notice("data", what, "$size, once. After that it works without signal.", "Download", onAction = onFetch)
+        state.trouble != null -> Notice("data", "Download stopped", state.trouble, "Resume", onAction = onFetch)
+        state.toCome > 0 -> Notice("data", "Download paused", far, "Resume", onAction = onFetch)
+        else -> Notice("data", if (missing.any { it.name == Packs.PHOTO_MODEL || it.name == Packs.SOUND_MODEL }) "Photos, sounds and models" else "Photos and sounds", megabytes(missing.sumOf { it.size }), "Download", onAction = onFetch)
     }
 }

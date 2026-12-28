@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
  * longer, so there are two ways out that keep the photograph.
  */
 @Composable
-fun ThinkingScreen(photo: Bitmap?, note: String, onLater: () -> Unit, onName: () -> Unit) {
+fun ThinkingScreen(photo: Bitmap?, onLater: () -> Unit, onName: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Look.Dark)) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
             photo?.let {
@@ -47,7 +47,6 @@ fun ThinkingScreen(photo: Bitmap?, note: String, onLater: () -> Unit, onName: ()
         ) {
             Text("Looking", style = MaterialTheme.typography.headlineMedium, color = Color.White)
             LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color.White, trackColor = Look.Soft)
-            Text(note, color = Color.White)
         }
         Actions {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

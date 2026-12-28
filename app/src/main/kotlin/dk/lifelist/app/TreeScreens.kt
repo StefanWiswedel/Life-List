@@ -145,8 +145,6 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("$waiting not added yet", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text("Decide when you have time", style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.width(6.dp))
                     Onwards()
                 }
             }
@@ -168,14 +166,6 @@ fun HomeScreen(
                             )
                         }
                     }
-                }
-            } else item(key = "welcome") {
-                Column(Modifier.padding(16.dp, if (waiting > 0 || notices.isNotEmpty()) 16.dp else 4.dp, 16.dp, 20.dp)) {
-                    Heading("Start with anything alive")
-                    Text(
-                        "Take a photo, record a sound, or add a name you already know. " +
-                            "If the app can only tell the genus, that counts too.",
-                    )
                 }
             }
             for (group in book.tree.order) {
@@ -336,7 +326,7 @@ fun BranchScreen(
                 SearchBox(filter, { filter = it }, "Find in here", Modifier.padding(horizontal = 16.dp))
             }
             item(key = "order") {
-                Quiet("Most recorded in Denmark first", Modifier.padding(16.dp, 10.dp, 16.dp, 8.dp))
+                Spacer(Modifier.height(10.dp))
             }
             if (tab == "Families") {
                 items(families, key = { it.taxonId }) { family ->
@@ -357,8 +347,8 @@ fun BranchScreen(
                 if (species.isEmpty()) item {
                     Text(
                         if (typed.isNotEmpty()) "Nothing here matches that."
-                        else if (tab == "Found") "Nothing found here yet. Missing shows what people record most."
-                        else "Nothing missing. You have found them all.",
+                        else if (tab == "Found") "Nothing found here yet."
+                        else "You have found them all.",
                         color = Look.Soft, modifier = Modifier.padding(16.dp),
                     )
                 }

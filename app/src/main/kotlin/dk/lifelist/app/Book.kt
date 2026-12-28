@@ -32,8 +32,6 @@ class Book(
     val taxonomy: Taxonomy,
     val checklist: Checklist,
     val names: OtherNames = OtherNames(),
-    /** What the microphone can name. */
-    private val hears: Set<Int> = emptySet(),
     val clues: Clues = Clues(),
 ) {
     val tree = Tree(checklist)
@@ -77,8 +75,6 @@ class Book(
             ?: if (taxonId in taxonomy) LifeList.groupOf(taxonomy, taxonId) else UNGROUPED
 
     fun colour(taxonId: Int): Color = if (taxonId == ROOT_ID) Look.Unsure else Look.group(group(taxonId))
-
-    fun canHear(taxonId: Int) = taxonId in hears
 
     /**
      * The narrowest thing with a name that holds every family some shapes stand for: "Hoverflies"

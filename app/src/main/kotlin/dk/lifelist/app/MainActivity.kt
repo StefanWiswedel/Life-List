@@ -228,14 +228,14 @@ fun App() {
             {
                 Prefs.setAskedForUpdate(context, System.currentTimeMillis())
                 update = it
-                updateNote = if (it == null) "This is the newest version." else "Version ${it.version} is out. It is on the home screen."
+                updateNote = if (it == null) "This is the newest version." else "Version ${it.version} is out."
             },
-            { updateNote = "Could not reach GitHub to ask." },
+            { updateNote = "Could not check." },
         )
     }
     LaunchedEffect(Unit) { if (Updates.due(context, System.currentTimeMillis())) lookForUpdate() }
     fun install(file: java.io.File) {
-        runCatching { Updates.install(context, file) }.onFailure { updateNote = "Android would not open the installer." }
+        runCatching { Updates.install(context, file) }.onFailure { updateNote = "The installer would not open." }
     }
     fun fetchUpdate(it: Update) = fetching(it.size) {
         if (updating == null) scope.launch {
@@ -244,7 +244,7 @@ fun App() {
                 runCatching { Updates.fetch(context, it) { bytes -> updating = bytes; true } }
             }
             updating = null
-            got.fold({ file -> updateFile = file; install(file) }, { updateNote = "The download stopped. What arrived is kept." })
+            got.fold({ file -> updateFile = file; install(file) }, { updateNote = "Download stopped" })
         }
     }
     val notices = listOfNotNull(
@@ -257,10 +257,10 @@ fun App() {
                     "update", "Getting version ${new.version}", "${bytes / 1_000_000} of ${megabytes(new.size)}",
                     progress = (bytes.toFloat() / new.size).coerceIn(0f, 1f),
                 )
-                file != null -> Notice("update", "Version ${new.version} is ready", updateNote ?: "Your list stays as it is.", "Install") { install(file) }
+                file != null -> Notice("update", "Version ${new.version} is ready", updateNote, "Install") { install(file) }
                 else -> Notice(
                     "update", "Version ${new.version} is out",
-                    updateNote?.takeIf { it.startsWith("The download") } ?: "${megabytes(new.size)}. Your list stays as it is.", "Get it",
+                    updateNote?.takeIf { it.startsWith("Download") } ?: megabytes(new.size), "Update",
                 ) { fetchUpdate(new) }
             }
         },
@@ -282,7 +282,7 @@ fun App() {
 
     fun say(text: String, vararg actions: Pair<String, () -> Unit>) { said = Said(text, actions.toList()) }
     fun couldNotSave() =
-        say("That could not be saved. The phone may be out of space. Nothing was changed.")
+        say("Could not save. The phone may be out of space.")
 
     // -- getting about --------------------------------------------------------------------
 
@@ -345,7 +345,6 @@ fun App() {
                 taxonomy = Names.merge(listOfNotNull(vision.value, audio), list).renamed(better.english),
                 checklist = list,
                 names = better,
-                hears = audio?.let { a -> a.nodes.values.filter { it.leafIndex != null }.map { it.taxonId }.toSet() }.orEmpty(),
                 clues = loadClues(context),
             )
         }
@@ -435,13 +434,13 @@ fun App() {
     val guide = judged?.guide
     val outcome = judged?.outcome(stillThere = fresh) ?: Outcome(
         null,
-        problem = failure?.let { "The model stopped before it finished. Your photo is safe, so name it yourself or try again." }
+        problem = failure?.let { "Something went wrong while naming it." }
             ?: when (loaded?.outcome) {
                 is Identifier.Companion.Outcome.NotHere ->
-                    "The app's data is not downloaded yet, so it cannot name photos. Yours is safe. Name it yourself, or save it and come back."
+                    "The photo model is not downloaded."
                 is Identifier.Companion.Outcome.Failed ->
-                    "The photo model would not open. Your photo is safe, so name it yourself. Closing the app and opening it again may help."
-                else -> "Your photo is safe. Name it yourself, or try again."
+                    "The photo model would not open. Try restarting the app."
+                else -> null
             },
     )
     val shown = named ?: answer?.taxonId?.takeIf { it != 0 }
@@ -485,7 +484,7 @@ fun App() {
             if (!existing) {
                 val at = facts.latitude?.let { lat -> facts.longitude?.let { lat to it } }
                 if (at != null || facts.askPhone) locate(id, at)
-                if (!facts.dated) say("That photo has no date, so it is under today.")
+                if (!facts.dated) say("No date on that photo, so it is under today.")
             }
         }
     }
@@ -542,7 +541,7 @@ fun App() {
     }
 
     fun took(taken: List<Shot>) {
-        if (taken.isEmpty()) { say("No photo was taken. Try once more."); return }
+        if (taken.isEmpty()) { say("No photo was taken."); return }
         identify((shots + taken).take(MAX_PHOTOS), justTaken = taken.any { it.evidence.fromCamera })
     }
 
@@ -1214,7 +1213,7 @@ fun App() {
                             addingTo = if (place.id != null) store.find(place.id)?.photoPaths?.size ?: 0 else shots.size,
                             onCapture = { taken ->
                                 if (place.id == null) took(taken)
-                                else if (taken.isEmpty()) say("No photo was taken. Try once more.")
+                                else if (taken.isEmpty()) say("No photo was taken.")
                                 else { pop(); addPhotos(place.id, taken) }
                             },
                             onPicked = { chosen ->
@@ -1233,8 +1232,6 @@ fun App() {
 
                         Place.Thinking -> ThinkingScreen(
                             shots.lastOrNull()?.bitmap,
-                            if (loaded == null) "Getting the model ready. This takes a moment the first time."
-                            else "Works without signal. Your photo is already saved.",
                             onLater = ::leaveWork, onName = { go(Place.Find(Why.Photo)) },
                         )
 
@@ -1310,7 +1307,6 @@ fun App() {
                                 else mutedToS = listenedFor
                             },
                             referenceFor = { id -> referenceAudio.clip(id) },
-                            referencesBundled = referenceAudio.available,
                             listening = listening,
                             heard = heard.map { h -> if (records.any { r -> r.id == lookedAt[h.taxonId] }) h.copy(saved = true) else h },
                             elapsedSeconds = listenedFor,
@@ -1395,11 +1391,6 @@ fun App() {
     if (settings) SettingsSheet(
         lastBackup = remember(settings) { Backup.last(context) },
         waiting = drafts.size, enabled = book != null && !copying,
-        data = when {
-            !data.looked -> "Checking the downloaded data."
-            packs.missing().isEmpty() -> "Photos, sounds and both models are on this phone, ${megabytes(packs.wanted.sumOf { it.size })}."
-            else -> "${megabytes(packs.missing().sumOf { it.size })} of data is not downloaded yet. The home screen has the button."
-        },
         updateNote = updateNote,
         onUpdate = { scope.launch { lookForUpdate() } },
         onCertainty = { settings = false; thresholdSheet = true },
@@ -1420,7 +1411,7 @@ fun App() {
         AlertDialog(
             onDismissRequest = { costly = null },
             title = { Text("Use mobile data?") },
-            text = { Text("This is ${megabytes(bytes)}, and the phone is not on wifi.") },
+            text = { Text(megabytes(bytes)) },
             confirmButton = { TextButton({ costly = null; then() }) { Text("Download now") } },
             dismissButton = { TextButton({ costly = null }) { Text("Wait for wifi") } },
         )
@@ -1429,7 +1420,7 @@ fun App() {
         AlertDialog(
             onDismissRequest = { askingWhere = null },
             title = { Text("Remember where you saw things?") },
-            text = { Text("The place is saved on this phone with each sighting. Life List never sends it anywhere.") },
+            text = { Text("Saved on this phone only.") },
             confirmButton = { TextButton({ allowWhere.launch(Where.PERMISSION) }) { Text("Allow location") } },
             dismissButton = { TextButton({ askingWhere = null }) { Text("Not now") } },
         )
@@ -1440,7 +1431,6 @@ fun App() {
             title = { Text("Do they show the same thing?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("You picked ${some.size} photos. Several of one animal, plant or fungus make one sighting.")
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         some.take(4).forEach { shot ->
                             Image(
@@ -1507,7 +1497,6 @@ private fun nearestFrom(listener: Listener?, scored: Listener.Scored): Nearest {
 private fun Opening() {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp, 12.dp)) {
         Text("Life List", style = MaterialTheme.typography.headlineLarge)
-        Text("Opening Denmark's species list", color = Look.Soft)
     }
 }
 
@@ -1542,7 +1531,6 @@ private fun SettingsSheet(
     lastBackup: String,
     waiting: Int,
     enabled: Boolean,
-    data: String,
     updateNote: String?,
     onUpdate: () -> Unit,
     onCertainty: () -> Unit,
@@ -1556,18 +1544,18 @@ private fun SettingsSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Heading("Settings")
-            Press("How sure before it names something", onCertainty, Modifier.fillMaxWidth())
+            Press("How sure before naming", onCertainty, Modifier.fillMaxWidth())
             Press("Back up my list", onBackUp, Modifier.fillMaxWidth(), enabled = enabled)
             Quiet(lastBackup)
-            if (waiting > 0) Quiet("The $waiting not added yet are not on your list, so a backup leaves them out.")
+            if (waiting > 0) Quiet("Leaves out the $waiting not added yet")
             Press("Restore from a backup", onRestore, Modifier.fillMaxWidth(), enabled = enabled)
             // The only way to install this app is to sideload it, and "I see no difference" is
             // otherwise impossible to tell from "this is still last week's".
             Press("Look for a new version", onUpdate, Modifier.fillMaxWidth())
             Quiet(listOfNotNull("Version ${BuildConfig.VERSION_NAME}.", updateNote).joinToString(" "))
-            Quiet(data)
+            Quiet("Sound model: BirdNET, CC BY-SA")
         }
     }
 }
 
-private const val NO_SOUND_MODEL = "The app's data is not downloaded yet, so it cannot name sounds. The button is on the home screen."
+private const val NO_SOUND_MODEL = "The sound model is not downloaded."

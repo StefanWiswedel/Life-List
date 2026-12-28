@@ -299,17 +299,6 @@ fun CaptureScreen(
                 Spacer(Modifier.width(48.dp))
             }
 
-            Text(
-                if (addingTo + pending.size > 0) "Another angle of the same one"
-                else "Fill the frame with one living thing",
-                color = Color.White.copy(alpha = 0.86f),
-                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(bottom = 18.dp, start = 24.dp, end = 24.dp),
-            )
         }
 
         Column(Modifier.fillMaxWidth().background(Look.Dark).navigationBarsPadding()) {
@@ -382,8 +371,7 @@ private fun PermissionPanel(onAllow: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            "Life List identifies from a photograph, so it needs the camera. " +
-                "Nothing leaves the device.",
+            "Life List needs the camera to take photos.",
             color = Color.White,
             style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,

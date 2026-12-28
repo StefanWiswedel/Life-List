@@ -122,9 +122,9 @@ class Packs(
 
     private fun words(e: Throwable?): String? = when (e) {
         null, is Download.Stopped -> null
-        is NoRoom -> "The phone is ${megabytes(e.short)} short of space. Make some room and carry on."
-        is Download.Wrong -> "A file did not arrive as it should. Try once more, and if it happens again, look for a new version."
-        else -> "The connection dropped. What arrived is kept."
+        is NoRoom -> "Not enough space. Free up ${megabytes(e.short)}."
+        is Download.Wrong -> "A file was damaged on the way. Try again."
+        else -> "No connection"
     }
 
     companion object {

@@ -56,8 +56,6 @@ data class Outcome(
     val needed: Float = 0.7f,
     /** The photograph that would settle it, if the animal may still be there. */
     val view: String? = null,
-    /** Whether something you answered is in these numbers. */
-    val helped: Boolean = false,
 )
 
 /**
@@ -113,10 +111,7 @@ fun ResultScreen(
                         style = MaterialTheme.typography.headlineMedium, color = Color.White,
                         modifier = Modifier.semantics { heading() },
                     )
-                    Text(
-                        outcome.problem ?: "Your photo is safe. Name it, keep it as a group, or try a sharper one.",
-                        color = Color.White, modifier = Modifier.padding(top = 5.dp),
-                    )
+                    outcome.problem?.let { Text(it, color = Color.White, modifier = Modifier.padding(top = 5.dp)) }
                 } else {
                     val common = book.common(id)
                     Text(
@@ -163,9 +158,8 @@ fun ResultScreen(
                     answer != null -> Sureness(
                         answer.confidence.probability, outcome.needed,
                         when {
-                            species && outcome.helped -> "Sure of the species, with what you saw"
                             species -> "Sure of the species"
-                            else -> "Sure of the ${book.rank(id)}, not of the species"
+                            else -> "Sure of the ${book.rank(id)}"
                         },
                         Modifier.padding(Sides),
                     )
@@ -182,18 +176,13 @@ fun ResultScreen(
                                 PictureCard(book, taxon, "$percent likely") { onCompare(taxon) }
                             }
                         }
-                        Quiet(
-                            "Reference photos. Tap one to hold it beside yours.",
-                            Modifier.padding(16.dp, 10.dp, 16.dp, 0.dp),
-                        )
                     }
                 }
 
                 if (!kept && named == null && outcome.view != null && photos.size < MAX_PHOTOS) {
                     Note(Modifier.padding(Sides), onClick = onAddPhoto) {
-                        Text("Still there? Photograph ${outcome.view}. That is where the difference is.")
                         Text(
-                            "Take that photo", fontWeight = FontWeight.SemiBold,
+                            "To narrow it down, photograph ${outcome.view}", fontWeight = FontWeight.SemiBold,
                             textDecoration = TextDecoration.Underline,
                         )
                     }
@@ -314,7 +303,7 @@ fun CompareScreen(
                         answers[character.key]?.let { given ->
                             val fits = character.options.firstOrNull { it.label == given }?.taxa.orEmpty()
                             Text(
-                                "Fits ${fits.joinToString(" or ") { book.title(it) }}. It does not rule the others out.",
+                                "Fits ${fits.joinToString(" or ") { book.title(it) }}",
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                             )
@@ -328,11 +317,8 @@ fun CompareScreen(
                     said.flatMap { it.says }.forEach { Text("“$it”") }
                     Quiet("From Wikipedia")
                 }
-                if (questions.isEmpty() && said.isEmpty()) {
-                    Text("The app has no notes on telling these apart yet. Compare the photos, or leave it.", color = Look.Soft)
-                }
                 OutlinedTextField(
-                    why, { why = it }, label = { Text("What settled it? Optional") },
+                    why, { why = it }, label = { Text("What settled it?") },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

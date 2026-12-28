@@ -119,10 +119,7 @@ fun SightingScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Back(onBack)
-            Quiet(
-                if (draft) "Not on your list yet" else "Changes save by themselves",
-                Modifier.weight(1f), 
-            )
+            Quiet(if (draft) "Not added yet" else "", Modifier.weight(1f))
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
                 DropdownMenu(menu, { menu = false }) {
@@ -156,7 +153,7 @@ fun SightingScreen(
                 Box(Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp).border(1.5.dp, Look.Edge, MaterialTheme.shapes.small).padding(4.dp)) {
                     BigPicture(
                         rememberPicture(id, 700), "Reference photo",
-                        "Reference photo by ${pictures.credit(id)?.credit}. None of yours yet", 180.dp,
+                        "Reference photo by ${pictures.credit(id)?.credit}", 180.dp,
                     )
                 }
             }
@@ -215,11 +212,11 @@ fun SightingScreen(
                     }
                 }
                 WhenAndWhere(record, onEdit)
-                Saved("Notes", record.notes.orEmpty(), "Behaviour, plant it was on, who you were with", record.id) { text ->
+                Saved("Notes", record.notes.orEmpty(), record.id) { text ->
                     onEdit { it.copy(notes = text.trim().ifBlank { null }) }
                 }
                 if (record.reason != null || record.refinedFrom != null) {
-                    Saved("What settled it", record.reason.orEmpty(), "Three small dots on the face", "r${record.id}") { text ->
+                    Saved("What settled it", record.reason.orEmpty(), "r${record.id}") { text ->
                         onEdit { it.copy(reason = text.trim().ifBlank { null }) }
                     }
                 }
@@ -247,10 +244,10 @@ fun SightingScreen(
             if (record.photoPaths.size < MAX_PHOTOS) {
                 Press("Take a photo", { adding = false; onCamera() }, Modifier.fillMaxWidth(), icon = Icons.Filled.PhotoCamera)
                 Press("Choose from gallery", { adding = false; onGallery() }, Modifier.fillMaxWidth(), icon = Icons.Filled.PhotoLibrary)
-            } else Text("It has $MAX_PHOTOS photos, which is as many as one can hold.")
+            } else Text("$MAX_PHOTOS photos, the most one sighting can have")
             if (record.clipPath == null) {
                 Press("Record its sound", { adding = false; onSound() }, Modifier.fillMaxWidth(), icon = Icons.Filled.GraphicEq)
-            } else Quiet("It already has a recording. One is as many as a sighting can hold for now.")
+            }
         }
     }
 }
@@ -260,9 +257,9 @@ private fun said(book: Book, record: Record, draft: Boolean): String {
     val percent = record.confidence?.let { "${Math.round(it * 100)}%" }
     val open = if (!draft && !book.isSpecies(record.taxonId)) "Species still open. " else ""
     return when {
-        record.taxonId == ROOT_ID -> "The app was not sure enough to say."
+        record.taxonId == ROOT_ID -> "Not sure enough to say"
         draft && percent != null && record.determinedBy == Determiner.MODEL ->
-            "The app is $percent sure" + (if (record.threshold > 0) ", and needs ${Math.round(record.threshold * 100)}%." else ".")
+            "$percent sure" + (if (record.threshold > 0) ", needs ${Math.round(record.threshold * 100)}%" else "")
         record.unaided -> "${open}You named it."
         record.determinedBy == Determiner.USER -> open + "You named it." +
             (record.refinedFrom?.let { from -> " The app said ${book.title(from)}${percent?.let { ", $it sure" } ?: ""}." }
@@ -377,14 +374,14 @@ fun WhenAndWhere(record: Record, onEdit: ((Record) -> Record) -> Unit) {
  * that rings takes a note with it.
  */
 @Composable
-private fun Saved(label: String, value: String, hint: String, key: String, onSave: (String) -> Unit) {
+private fun Saved(label: String, value: String, key: String, onSave: (String) -> Unit) {
     var text by rememberSaveable(key) { mutableStateOf(value) }
     var saved by remember(key) { mutableStateOf(value) }
     val save by rememberUpdatedState { if (text != saved) { saved = text; onSave(text) } }
     LaunchedEffect(text) { delay(500); save() }
     DisposableEffect(key) { onDispose { save() } }
     OutlinedTextField(
-        text, { text = it }, label = { Text(label) }, placeholder = { Text(hint, color = Look.Soft) },
+        text, { text = it }, label = { Text(label) },
         modifier = Modifier.fillMaxWidth(), minLines = 2,
     )
 }

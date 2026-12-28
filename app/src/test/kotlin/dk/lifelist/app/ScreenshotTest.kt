@@ -48,8 +48,7 @@ class ScreenshotTest {
         val audio = TaxonomyAssets.loadTaxonomy(context, Listener.TAXONOMY_ASSET)
         return Book(
             Names.merge(listOf(TaxonomyAssets.loadTaxonomy(context), audio), list).renamed(names.english),
-            list, names, audio.nodes.values.filter { it.leafIndex != null }.map { it.taxonId }.toSet(),
-            loadClues(context),
+            list, names, loadClues(context),
         )
     }
 
@@ -129,7 +128,7 @@ class ScreenshotTest {
             book, mine, 0, {}, {},
             listOfNotNull(
                 packNotice(Packs.State(true, emptySet(), true, 120_000_000, 233_153_992), some, {}, {}),
-                Notice("update", "Version 0.25.0 is out", "70 MB. Your list stays as it is.", "Get it"),
+                Notice("update", "Version 0.25.0 is out", "70 MB", "Update"),
             ),
         )
     }
@@ -251,7 +250,7 @@ class ScreenshotTest {
 
     /** It used to show an invented answer here, under your own photograph. */
     @Test fun `no model to ask`() = shoot {
-        Result(Outcome(null, "The photo model would not open. Your photo is safe, so name it yourself."), "blur.jpg")
+        Result(Outcome(null, "The photo model would not open. Try restarting the app."), "blur.jpg")
     }
 
     @Test fun `compare, with the question answered`() = shoot {
@@ -271,7 +270,7 @@ class ScreenshotTest {
     }
 
     @Test fun `looking`() = shoot {
-        ThinkingScreen(picture("mywasp.jpg"), "Works without signal. Your photo is already saved.", {}, {})
+        ThinkingScreen(picture("mywasp.jpg"), {}, {})
     }
 
     // -- listening -----------------------------------------------------------------------

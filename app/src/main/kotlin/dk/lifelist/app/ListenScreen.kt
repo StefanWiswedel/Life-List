@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -169,21 +168,6 @@ fun ListenScreen(
         ) {
             if (spectrogram == null) item { Level(listening, elapsedSeconds) }
 
-            // An absence the app can see should be an absence the app says. The reference
-            // recordings are fetched at release time and the fetcher used to exit 0 having
-            // downloaded nothing, so a build could ship with the comparison silently missing
-            // and look exactly like a build where no bird happened to have one (§76).
-            if (!referencesBundled) {
-                item {
-                    Text(
-                        "This build carries no reference recordings, so there is nothing to " +
-                            "compare what you heard against.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
             if (note != null) {
                 item {
                     Text(
@@ -195,7 +179,7 @@ fun ListenScreen(
             }
 
             if (heard.isEmpty()) {
-                item { Empty(listening) }
+                if (listening) item { Empty() }
                 if (nearest.isNotEmpty()) {
                     item { Heading("Closest it came") }
                     item { Nearly(nearest) }
@@ -228,13 +212,6 @@ fun ListenScreen(
                         TextButton(onClick = onShareSample, enabled = canShareSample) {
                             Text("Share the last minute")
                         }
-                        Text(
-                            "Heard something this got wrong, or missed? This sends the exact " +
-                                "recording, with notes on what the microphone was doing.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 12.dp, end = 8.dp),
-                        )
                     }
                 }
             }
@@ -243,8 +220,7 @@ fun ListenScreen(
         Actions {
             if (!permission) {
                 Text(
-                    "Life List needs the microphone to identify sound. It records only while " +
-                        "this screen is listening, and nothing leaves the phone.",
+                    "Life List needs the microphone to name sounds.",
                     style = MaterialTheme.typography.bodySmall, color = Look.Soft,
                 )
                 Press("Allow the microphone", onAskMicrophone, Modifier.fillMaxWidth(), main = true)
@@ -305,13 +281,6 @@ data class Nearest(val name: String, val rank: String, val score: Float)
 @Composable
 private fun Nearly(rows: List<Nearest>) {
     Column {
-        Text(
-            "Below the floor, so none of these is an answer. If the bird you can hear is not " +
-                "here at all, the model has no class for it.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
         rows.forEach { row ->
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 3.dp),
@@ -339,23 +308,14 @@ private fun Nearly(rows: List<Nearest>) {
 }
 
 @Composable
-private fun Empty(listening: Boolean) {
+private fun Empty() {
     Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            if (listening) "Nothing yet." else "Point the phone at the sound and press Listen.",
+            "Nothing yet",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        if (listening) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "The first answer takes five seconds — that is how much sound the model listens to at once.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
     }
 }
 
@@ -412,20 +372,9 @@ private fun HeardRow(
     }
 }
 
-/**
- * The line under the name.
- *
- * It always says what BirdNET actually scored, next to what the app is claiming. Those are two
- * different numbers whenever the confusion set has more than one member, and the gap between
- * them is the honest part.
- */
-internal fun subtitle(entry: Heard): String {
-    val heard = "heard at ${entry.atSeconds.roundToInt()}s, BirdNET ${percent(entry.detected)}"
-    return when {
-        entry.alsoConsidered.isEmpty() -> heard
-        else -> "$heard · against ${entry.alsoConsidered.joinToString(", ")}"
-    }
-}
+/** The line under the name: when, and what else it might have been. */
+internal fun subtitle(entry: Heard): String = "at ${entry.atSeconds.roundToInt()}s" +
+    entry.alsoConsidered.takeIf { it.isNotEmpty() }?.joinToString(", ", ", or ").orEmpty()
 
 private fun percent(value: Float) = "${(value * 100).roundToInt()}%"
 

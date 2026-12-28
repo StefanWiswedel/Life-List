@@ -17,7 +17,6 @@ class Judged(
     val rolled: TargetedRollup,
     private val probabilities: FloatArray,
     val guide: Narrow.RawGuide?,
-    private val answered: Boolean,
 ) {
     val answer: Answer = Presentation.present(taxonomy, rolled.result)
 
@@ -33,7 +32,6 @@ class Judged(
             view = guide?.view?.takeIf {
                 stillThere && it.isNotBlank() && !taxonomy.node(answer.taxonId).isLeaf
             },
-            helped = answered && answer.taxonId != first.result.taxonId,
         )
     }
 }
@@ -62,5 +60,5 @@ fun judge(
     val rolled =
         if (narrowed === probabilities) first
         else Certainties.rollup(taxonomy, narrowed, table, target)
-    return Judged(taxonomy, first, rolled, narrowed, guide, answers.isNotEmpty())
+    return Judged(taxonomy, first, rolled, narrowed, guide)
 }
